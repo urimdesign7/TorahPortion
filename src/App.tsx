@@ -16,6 +16,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { AdminAuthModal } from './components/AdminAuthModal';
 import { useAuthAdmin } from './hooks/useAuthAdmin';
 import { usePortionVideoOverrides } from './hooks/usePortionVideoOverrides';
+import { usePortionReadingOverrides } from './hooks/usePortionReadingOverrides';
 
 const COMPLETED_STORAGE_KEY = 'torah_completed_ids_v1';
 const FONT_SCALE_STORAGE_KEY = 'torah_font_scale_v1';
@@ -49,6 +50,8 @@ export default function App() {
 
   const { overridesMap, saveVideoOverride, resetVideoOverride } =
     usePortionVideoOverrides(isAdmin);
+  const { readingOverridesMap, saveReadingOverride, resetReadingOverride } =
+    usePortionReadingOverrides(isAdmin);
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => {
     try {
@@ -74,21 +77,43 @@ export default function App() {
     return 'md';
   });
 
-  const basePortion = portions[selectedIndex] || portions[0];
-  const currentOverride = basePortion ? overridesMap[basePortion.id] : undefined;
-  const currentPortion = useMemo(() => {
-    if (!basePortion) return basePortion;
-    if (!currentOverride) return basePortion;
-    return {
-      ...basePortion,
-      videoUrl: currentOverride.videoUrl,
-      videoTitle: currentOverride.videoTitle,
-    };
-  }, [basePortion, currentOverride]);
+  const mergedPortions = useMemo(() => {
+    return portions.map((p) => {
+      const videoOverride = overridesMap[p.id];
+      const readingOverride = readingOverridesMap[p.id];
+      if (!videoOverride && !readingOverride) return p;
+      return {
+        ...p,
+        ...(videoOverride
+          ? {
+              videoUrl: videoOverride.videoUrl,
+              videoTitle: videoOverride.videoTitle,
+            }
+          : {}),
+        ...(readingOverride
+          ? {
+              parashahReading: readingOverride.parashahReading,
+              haftarahReading: readingOverride.haftarahReading,
+              britChadashahReading: readingOverride.britChadashahReading,
+            }
+          : {}),
+      };
+    });
+  }, [overridesMap, readingOverridesMap]);
 
-  const prevPortion = selectedIndex > 0 ? portions[selectedIndex - 1] : null;
+  const currentPortion = mergedPortions[selectedIndex] || mergedPortions[0];
+  const currentVideoOverride = currentPortion
+    ? overridesMap[currentPortion.id]
+    : undefined;
+  const currentReadingOverride = currentPortion
+    ? readingOverridesMap[currentPortion.id]
+    : undefined;
+
+  const prevPortion = selectedIndex > 0 ? mergedPortions[selectedIndex - 1] : null;
   const nextPortion =
-    selectedIndex < portions.length - 1 ? portions[selectedIndex + 1] : null;
+    selectedIndex < mergedPortions.length - 1
+      ? mergedPortions[selectedIndex + 1]
+      : null;
   const isCurrentWeek = selectedIndex === thisWeekIndex;
 
   const handlePrev = useCallback(() => {
@@ -229,16 +254,19 @@ export default function App() {
               portion={currentPortion}
               isCurrentWeek={isCurrentWeek}
               isCompleted={completedIds.has(currentPortion.id)}
-              totalCount={portions.length}
+              totalCount={mergedPortions.length}
               fontScale={fontScale}
               showVideoPlayer={showVideoPlayer}
               isAdmin={isAdmin}
-              hasVideoOverride={Boolean(currentOverride)}
+              hasVideoOverride={Boolean(currentVideoOverride)}
+              hasReadingOverride={Boolean(currentReadingOverride)}
               onToggleVideoPlayer={() => setShowVideoPlayer((prev) => !prev)}
               onChangeFontScale={handleChangeFontScale}
               onToggleCompleted={handleToggleCompleted}
               onSaveVideoOverride={saveVideoOverride}
               onResetVideoOverride={resetVideoOverride}
+              onSaveReadingOverride={saveReadingOverride}
+              onResetReadingOverride={resetReadingOverride}
             />
 
             {/* Bottom Week Navigation Mirror */}
@@ -254,7 +282,7 @@ export default function App() {
           </div>
 
           <PortionIndexRail
-            portions={portions}
+            portions={mergedPortions}
             selectedIndex={selectedIndex}
             thisWeekIndex={thisWeekIndex}
             completedIds={completedIds}

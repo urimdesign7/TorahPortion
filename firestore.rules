@@ -84,6 +84,43 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPortionReadingOverride(data, portionId) {
+      return data.keys().hasAll([
+          'portionId',
+          'parashahReading',
+          'haftarahReading',
+          'britChadashahReading',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'portionId',
+          'parashahReading',
+          'haftarahReading',
+          'britChadashahReading',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.portionId) &&
+        data.portionId == portionId &&
+        data.parashahReading is string &&
+        data.parashahReading.size() <= 200 &&
+        data.haftarahReading is string &&
+        data.haftarahReading.size() <= 200 &&
+        data.britChadashahReading is string &&
+        data.britChadashahReading.size() <= 200 &&
+        data.isPublished is bool &&
+        data.isPublished == true &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidAdminMember(data, userId) {
       return data.keys().hasAll([
           'uid',
@@ -138,6 +175,39 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'videoUrl',
           'videoTitle',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().portionId == existing().portionId &&
+        incoming().isPublished == existing().isPublished &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isAdmin();
+    }
+
+    // --- Publicly Readable Weekly Reading Range Overrides (Admin-Only Writes) ---
+    match /portion_reading_overrides/{portionId} {
+      allow get: if isValidId(portionId);
+      allow list: if existing().isPublished == true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isValidPortionReadingOverride(incoming(), portionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isValidPortionReadingOverride(incoming(), portionId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'parashahReading',
+          'haftarahReading',
+          'britChadashahReading',
           'updatedByUid',
           'updatedAt'
         ]) &&

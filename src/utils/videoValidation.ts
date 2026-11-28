@@ -8,6 +8,7 @@ export const YOUTUBE_URL_REGEX =
   /^(|https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\/[A-Za-z0-9_\-?=&/%#+.]+)$/;
 
 export const VIDEO_TITLE_MAX_LENGTH = 200;
+export const READING_RANGE_MAX_LENGTH = 200;
 export const ADMIN_LABEL_MAX_LENGTH = 80;
 
 export function normalizeVideoUrlInput(rawUrl: string): string {
@@ -78,6 +79,55 @@ export function validateVideoOverrideInput(
       portionId: trimmedId,
       videoUrl,
       videoTitle,
+    },
+  };
+}
+
+export function validateReadingOverrideInput(
+  portionId: string,
+  rawParashahReading: string,
+  rawHaftarahReading: string,
+  rawBritChadashahReading: string
+): ValidationResult<{
+  portionId: string;
+  parashahReading: string;
+  haftarahReading: string;
+  britChadashahReading: string;
+}> {
+  const trimmedId = portionId.trim();
+  if (
+    !trimmedId ||
+    trimmedId.length > PORTION_ID_MAX_LENGTH ||
+    !PORTION_ID_REGEX.test(trimmedId)
+  ) {
+    return {
+      ok: false,
+      message: '유효하지 않은 토라포션 식별자입니다.',
+    };
+  }
+
+  const parashahReading = rawParashahReading.trim();
+  const haftarahReading = rawHaftarahReading.trim();
+  const britChadashahReading = rawBritChadashahReading.trim();
+
+  if (
+    parashahReading.length > READING_RANGE_MAX_LENGTH ||
+    haftarahReading.length > READING_RANGE_MAX_LENGTH ||
+    britChadashahReading.length > READING_RANGE_MAX_LENGTH
+  ) {
+    return {
+      ok: false,
+      message: `각 성경 읽기 범위는 최대 ${READING_RANGE_MAX_LENGTH}자까지 입력할 수 있습니다.`,
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      portionId: trimmedId,
+      parashahReading,
+      haftarahReading,
+      britChadashahReading,
     },
   };
 }

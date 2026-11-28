@@ -106,12 +106,79 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PortionReadingOverride": {
+      "title": "PortionReadingOverride",
+      "description": "Admin-managed weekly scripture reading range override (Parashah, Haftarah, Brit Chadashah) for a Torah portion.",
+      "type": "object",
+      "properties": {
+        "portionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique Torah portion document ID matching portion.id."
+        },
+        "parashahReading": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Parashah (Torah) reading range text."
+        },
+        "haftarahReading": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Haftarah (Prophets) reading range text."
+        },
+        "britChadashahReading": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Brit Chadashah (New Covenant) reading range text."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Public visibility flag for Torah portion reading range overrides."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who last updated this override."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reading override document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reading override document was last updated."
+        }
+      },
+      "required": [
+        "portionId",
+        "parashahReading",
+        "haftarahReading",
+        "britChadashahReading",
+        "isPublished",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/portion_overrides/{portionId}": {
       "schema": { "$ref": "#/entities/PortionVideoOverride" },
       "description": "Publicly readable lecture video overrides; writable only by verified admins."
+    },
+    "/portion_reading_overrides/{portionId}": {
+      "schema": { "$ref": "#/entities/PortionReadingOverride" },
+      "description": "Publicly readable weekly scripture reading range overrides; writable only by verified admins."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminMember" },

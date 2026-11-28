@@ -17,6 +17,7 @@ import { extractYouTubeId } from '../utils/weekMatcher';
 import {
   VIDEO_TITLE_MAX_LENGTH,
   VIDEO_URL_MAX_LENGTH,
+  READING_RANGE_MAX_LENGTH,
   normalizeVideoUrlInput,
 } from '../utils/videoValidation';
 
@@ -29,6 +30,7 @@ interface PortionReaderProps {
   showVideoPlayer: boolean;
   isAdmin: boolean;
   hasVideoOverride: boolean;
+  hasReadingOverride: boolean;
   onToggleVideoPlayer: () => void;
   onChangeFontScale: (scale: FontScale) => void;
   onToggleCompleted: (id: string) => void;
@@ -38,6 +40,13 @@ interface PortionReaderProps {
     videoTitle: string
   ) => Promise<void>;
   onResetVideoOverride: (portionId: string) => Promise<void>;
+  onSaveReadingOverride: (
+    portionId: string,
+    parashahReading: string,
+    haftarahReading: string,
+    britChadashahReading: string
+  ) => Promise<void>;
+  onResetReadingOverride: (portionId: string) => Promise<void>;
 }
 
 export const PortionReader: React.FC<PortionReaderProps> = ({
@@ -49,11 +58,14 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
   showVideoPlayer,
   isAdmin,
   hasVideoOverride,
+  hasReadingOverride,
   onToggleVideoPlayer,
   onChangeFontScale,
   onToggleCompleted,
   onSaveVideoOverride,
   onResetVideoOverride,
+  onSaveReadingOverride,
+  onResetReadingOverride,
 }) => {
   // -1 means "Show all chapters"
   const [selectedChapterIdx, setSelectedChapterIdx] = useState<number>(0);
@@ -66,11 +78,29 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
     message: string;
   } | null>(null);
 
+  const [isEditingReadings, setIsEditingReadings] = useState<boolean>(false);
+  const [draftParashah, setDraftParashah] = useState<string>(
+    portion.parashahReading
+  );
+  const [draftHaftarah, setDraftHaftarah] = useState<string>(
+    portion.haftarahReading
+  );
+  const [draftBritChadashah, setDraftBritChadashah] = useState<string>(
+    portion.britChadashahReading
+  );
+  const [readingsSaving, setReadingsSaving] = useState<boolean>(false);
+  const [readingsFeedback, setReadingsFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
   // Reset chapter selection & editor state when navigating to a different week
   useEffect(() => {
     setSelectedChapterIdx(0);
     setIsEditingVideo(false);
     setVideoFeedback(null);
+    setIsEditingReadings(false);
+    setReadingsFeedback(null);
   }, [portion.id]);
 
   // Keep draft inputs synchronized when portion or override changes while editor is closed
@@ -80,6 +110,19 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       setDraftVideoTitle(portion.videoTitle);
     }
   }, [portion.videoUrl, portion.videoTitle, isEditingVideo]);
+
+  useEffect(() => {
+    if (!isEditingReadings) {
+      setDraftParashah(portion.parashahReading);
+      setDraftHaftarah(portion.haftarahReading);
+      setDraftBritChadashah(portion.britChadashahReading);
+    }
+  }, [
+    portion.parashahReading,
+    portion.haftarahReading,
+    portion.britChadashahReading,
+    isEditingReadings,
+  ]);
 
   const youtubeId = extractYouTubeId(portion.videoUrl);
   const draftYoutubeId = extractYouTubeId(normalizeVideoUrlInput(draftVideoUrl));
@@ -135,6 +178,66 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       });
     } finally {
       setVideoSaving(false);
+    }
+  };
+
+  const handleOpenReadingsEditor = () => {
+    setDraftParashah(portion.parashahReading);
+    setDraftHaftarah(portion.haftarahReading);
+    setDraftBritChadashah(portion.britChadashahReading);
+    setReadingsFeedback(null);
+    setIsEditingReadings(true);
+  };
+
+  const handleSaveReadings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReadingsSaving(true);
+    setReadingsFeedback(null);
+    try {
+      await onSaveReadingOverride(
+        portion.id,
+        draftParashah,
+        draftHaftarah,
+        draftBritChadashah
+      );
+      setIsEditingReadings(false);
+      setReadingsFeedback({
+        type: 'success',
+        message: '주간 읽기 본문 범위가 저장되었습니다.',
+      });
+    } catch (error) {
+      setReadingsFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '주간 읽기 본문 범위 저장 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setReadingsSaving(false);
+    }
+  };
+
+  const handleResetReadings = async () => {
+    setReadingsSaving(true);
+    setReadingsFeedback(null);
+    try {
+      await onResetReadingOverride(portion.id);
+      setIsEditingReadings(false);
+      setReadingsFeedback({
+        type: 'success',
+        message: '원본 주간 읽기 본문 범위로 복원되었습니다.',
+      });
+    } catch (error) {
+      setReadingsFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '원본 범위 복원 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setReadingsSaving(false);
     }
   };
 
@@ -214,9 +317,22 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
 
       {/* 3-Part Reading Schedule (Parashah / Haftarah / Brit Chadashah) */}
       <section id="readings" aria-label="주간 성경 읽기 범위" className="py-6 border-b border-stone-200 scroll-mt-24">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-400 mb-4">
-          주간 읽기 본문 범위
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-400">
+            주간 읽기 본문 범위
+          </h2>
+          {isAdmin && !isEditingReadings && (
+            <button
+              type="button"
+              onClick={handleOpenReadingsEditor}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[#1E3A8A]/35 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
+            >
+              <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>본문 범위 수정</span>
+            </button>
+          )}
+        </div>
+
         <dl className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="pt-1">
             <dt className="text-xs font-medium text-stone-500">
@@ -243,6 +359,148 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
             </dd>
           </div>
         </dl>
+
+        {readingsFeedback && !isEditingReadings && (
+          <p
+            className={`mt-3 text-xs font-medium ${
+              readingsFeedback.type === 'success'
+                ? 'text-emerald-700'
+                : 'text-red-700'
+            }`}
+          >
+            {readingsFeedback.message}
+          </p>
+        )}
+
+        {isAdmin && isEditingReadings && (
+          <form
+            onSubmit={handleSaveReadings}
+            className="mt-4 p-4 rounded-md border border-stone-200 bg-[#FBF9F5] space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-stone-800">
+                주간 읽기 본문 범위 수정 ({portion.koreanName})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingReadings(false);
+                  setReadingsFeedback(null);
+                }}
+                aria-label="범위 수정 닫기"
+                className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="reading-parashah-input"
+                  className="block text-xs font-medium text-stone-700"
+                >
+                  파라샤 (토라)
+                </label>
+                <input
+                  id="reading-parashah-input"
+                  type="text"
+                  value={draftParashah}
+                  onChange={(e) => setDraftParashah(e.target.value)}
+                  maxLength={READING_RANGE_MAX_LENGTH}
+                  placeholder="예: 창 28:10 ~ 32:2"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="reading-haftarah-input"
+                  className="block text-xs font-medium text-stone-700"
+                >
+                  하프타라 (선지서)
+                </label>
+                <input
+                  id="reading-haftarah-input"
+                  type="text"
+                  value={draftHaftarah}
+                  onChange={(e) => setDraftHaftarah(e.target.value)}
+                  maxLength={READING_RANGE_MAX_LENGTH}
+                  placeholder="예: 호 12:12 ~ 14:9"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="reading-brit-input"
+                  className="block text-xs font-medium text-stone-700"
+                >
+                  브리트 하닷샤 (신약)
+                </label>
+                <input
+                  id="reading-brit-input"
+                  type="text"
+                  value={draftBritChadashah}
+                  onChange={(e) => setDraftBritChadashah(e.target.value)}
+                  maxLength={READING_RANGE_MAX_LENGTH}
+                  placeholder="예: 요 1:19 ~ 51"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+            </div>
+
+            {readingsFeedback && (
+              <p
+                className={`text-xs font-medium ${
+                  readingsFeedback.type === 'success'
+                    ? 'text-emerald-700'
+                    : 'text-red-700'
+                }`}
+              >
+                {readingsFeedback.message}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div>
+                {hasReadingOverride && (
+                  <button
+                    type="button"
+                    disabled={readingsSaving}
+                    onClick={() => void handleResetReadings()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>원본 범위로 복원</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={readingsSaving}
+                  onClick={() => {
+                    setIsEditingReadings(false);
+                    setReadingsFeedback(null);
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={readingsSaving}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#1E3A8A] text-white hover:bg-[#172E6E] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{readingsSaving ? '저장 중...' : '저장하기'}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
       </section>
 
       {/* Memory Verse Pull Quote */}

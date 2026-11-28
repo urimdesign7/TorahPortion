@@ -52,8 +52,19 @@ export const WeekNavigator: React.FC<WeekNavigatorProps> = ({
                 ←
               </span>
             </div>
-            <div className="text-sm font-semibold text-stone-900 truncate mt-0.5">
-              {prevPortion ? prevPortion.koreanName : '첫 번째 포션'}
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              <span className="text-sm font-semibold text-stone-900 truncate">
+                {prevPortion ? prevPortion.koreanName : '첫 번째 포션'}
+              </span>
+              {prevPortion?.hebrewName && (
+                <span
+                  dir="rtl"
+                  lang="he"
+                  className="font-hebrew text-sm font-semibold text-[#78350F] shrink-0"
+                >
+                  {prevPortion.hebrewName}
+                </span>
+              )}
             </div>
           </div>
         </button>
@@ -62,7 +73,7 @@ export const WeekNavigator: React.FC<WeekNavigatorProps> = ({
         <button
           type="button"
           onClick={onThisWeek}
-          className={`flex flex-col items-center justify-center px-5 py-2.5 rounded-md border transition-colors cursor-pointer min-h-[48px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
+          className={`flex flex-col items-center justify-center px-8 py-2.5 sm:min-w-[210px] md:min-w-[260px] rounded-md border transition-colors cursor-pointer min-h-[48px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
             isCurrentWeek
               ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
               : 'bg-white border-[#1E3A8A]/40 text-[#1E3A8A] hover:bg-[#1E3A8A]/5'
@@ -102,8 +113,21 @@ export const WeekNavigator: React.FC<WeekNavigatorProps> = ({
               )}
               <span>다음</span>
             </div>
-            <div className="text-sm font-semibold text-stone-900 truncate mt-0.5">
-              {nextPortion ? nextPortion.koreanName : '마지막 포션'}
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              {nextPortion?.hebrewName ? (
+                <span
+                  dir="rtl"
+                  lang="he"
+                  className="font-hebrew text-sm font-semibold text-[#78350F] shrink-0"
+                >
+                  {nextPortion.hebrewName}
+                </span>
+              ) : (
+                <span />
+              )}
+              <span className="text-sm font-semibold text-stone-900 truncate">
+                {nextPortion ? nextPortion.koreanName : '마지막 포션'}
+              </span>
             </div>
           </div>
           <ChevronRight

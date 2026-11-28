@@ -179,7 +179,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
 
               {isAdmin ? (
                 <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                  이제 각 토라포션 본문의 <strong className="text-stone-900">해설 강의 및 원문 링크</strong> 섹션에서 <strong className="text-stone-900">영상 링크 수정</strong> 버튼을 사용할 수 있습니다.
+                  이제 각 토라포션 본문의 <strong className="text-stone-900">주간 읽기 본문 범위</strong>에서 <strong className="text-stone-900">본문 범위 수정</strong> 버튼을, <strong className="text-stone-900">해설 강의 및 원문 링크</strong>에서 <strong className="text-stone-900">영상 링크 수정</strong> 버튼을 사용할 수 있습니다.
                 </p>
               ) : (
                 <div className="space-y-2 p-3.5 rounded-md border border-amber-200 bg-amber-50/70">
