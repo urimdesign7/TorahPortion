@@ -13,6 +13,9 @@ import { PortionReader } from './components/PortionReader';
 import { PortionIndexRail } from './components/PortionIndexRail';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { AdminAuthModal } from './components/AdminAuthModal';
+import { useAuthAdmin } from './hooks/useAuthAdmin';
+import { usePortionVideoOverrides } from './hooks/usePortionVideoOverrides';
 
 const COMPLETED_STORAGE_KEY = 'torah_completed_ids_v1';
 const FONT_SCALE_STORAGE_KEY = 'torah_font_scale_v1';
@@ -29,6 +32,23 @@ export default function App() {
   const [selectedIndex, setSelectedIndex] = useState<number>(thisWeekIndex);
   const [isMobileIndexOpen, setIsMobileIndexOpen] = useState<boolean>(false);
   const [showVideoPlayer, setShowVideoPlayer] = useState<boolean>(false);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
+
+  const {
+    user,
+    isAdmin,
+    isBootstrappedAdmin,
+    adminCheckLoading,
+    authError,
+    adminMembers,
+    signInWithGoogle,
+    logout,
+    grantAdminAccess,
+    revokeAdminAccess,
+  } = useAuthAdmin();
+
+  const { overridesMap, saveVideoOverride, resetVideoOverride } =
+    usePortionVideoOverrides(isAdmin);
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => {
     try {
@@ -54,7 +74,18 @@ export default function App() {
     return 'md';
   });
 
-  const currentPortion = portions[selectedIndex] || portions[0];
+  const basePortion = portions[selectedIndex] || portions[0];
+  const currentOverride = basePortion ? overridesMap[basePortion.id] : undefined;
+  const currentPortion = useMemo(() => {
+    if (!basePortion) return basePortion;
+    if (!currentOverride) return basePortion;
+    return {
+      ...basePortion,
+      videoUrl: currentOverride.videoUrl,
+      videoTitle: currentOverride.videoTitle,
+    };
+  }, [basePortion, currentOverride]);
+
   const prevPortion = selectedIndex > 0 ? portions[selectedIndex - 1] : null;
   const nextPortion =
     selectedIndex < portions.length - 1 ? portions[selectedIndex + 1] : null;
@@ -166,9 +197,12 @@ export default function App() {
     <div id="top" className="min-h-screen bg-[#FBF9F5] text-stone-900 flex flex-col">
       <Header
         isCurrentWeek={isCurrentWeek}
+        isSignedIn={Boolean(user)}
+        isAdmin={isAdmin}
         onJumpToThisWeek={handleThisWeek}
         onOpenThisWeekVideo={handleOpenThisWeekVideo}
         onOpenMobileIndex={() => setIsMobileIndexOpen(true)}
+        onOpenAdminModal={() => setIsAdminModalOpen(true)}
       />
 
       <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
@@ -198,9 +232,13 @@ export default function App() {
               totalCount={portions.length}
               fontScale={fontScale}
               showVideoPlayer={showVideoPlayer}
+              isAdmin={isAdmin}
+              hasVideoOverride={Boolean(currentOverride)}
               onToggleVideoPlayer={() => setShowVideoPlayer((prev) => !prev)}
               onChangeFontScale={handleChangeFontScale}
               onToggleCompleted={handleToggleCompleted}
+              onSaveVideoOverride={saveVideoOverride}
+              onResetVideoOverride={resetVideoOverride}
             />
 
             {/* Bottom Week Navigation Mirror */}
@@ -230,8 +268,15 @@ export default function App() {
       <footer className="border-t border-stone-200 bg-[#F7F4EE]/60 mt-12">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
           <span>전체 토라포션과 절기 · 연간 51주 묵상 리더</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <span>키보드 단축키: ← 이전 · Home 이번 주 · → 다음</span>
+            <button
+              type="button"
+              onClick={() => setIsAdminModalOpen(true)}
+              className="text-stone-600 hover:text-stone-900 underline underline-offset-4 cursor-pointer"
+            >
+              {isAdmin ? '관리자 모드' : '관리자 로그인'}
+            </button>
             <a
               href="https://noisy-zephyr-e51.notion.site/166f5a055c9d8027b90fcdf4dacfd617"
               target="_blank"
@@ -243,6 +288,21 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      <AdminAuthModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        user={user}
+        isAdmin={isAdmin}
+        isBootstrappedAdmin={isBootstrappedAdmin}
+        adminCheckLoading={adminCheckLoading}
+        authError={authError}
+        adminMembers={adminMembers}
+        onSignIn={signInWithGoogle}
+        onLogout={logout}
+        onGrantAdmin={grantAdminAccess}
+        onRevokeAdmin={revokeAdminAccess}
+      />
 
       <OfflineIndicator />
     </div>

@@ -1,22 +1,28 @@
 import React from 'react';
-import { CalendarCheck, BookOpen } from 'lucide-react';
+import { CalendarCheck, BookOpen, ShieldCheck, Lock } from 'lucide-react';
 
 interface HeaderProps {
   isCurrentWeek: boolean;
+  isSignedIn: boolean;
+  isAdmin: boolean;
   onJumpToThisWeek: () => void;
   onOpenThisWeekVideo: () => void;
   onOpenMobileIndex: () => void;
+  onOpenAdminModal: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   isCurrentWeek,
+  isSignedIn,
+  isAdmin,
   onJumpToThisWeek,
   onOpenThisWeekVideo,
   onOpenMobileIndex,
+  onOpenAdminModal,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-stone-200">
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Single-element Brand Wordmark */}
         <a
           href="#top"
@@ -58,8 +64,27 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </nav>
 
-        {/* Zone 3: Primary Action */}
+        {/* Zone 3: Primary Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenAdminModal}
+            aria-label={isAdmin ? '관리자 모드 설정' : '관리자 로그인'}
+            className={`px-2.5 sm:px-3 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 min-h-[40px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
+              isAdmin
+                ? 'border-[#1E3A8A]/40 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/12'
+                : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
+            }`}
+          >
+            {isAdmin ? (
+              <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              {isAdmin ? '관리자' : isSignedIn ? '계정' : '관리자'}
+            </span>
+          </button>
           <button
             type="button"
             onClick={onOpenMobileIndex}
@@ -70,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onJumpToThisWeek}
-            className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 min-h-[40px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
+            className={`px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 min-h-[40px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
               isCurrentWeek
                 ? 'bg-stone-900 text-[#FBF9F5] hover:bg-stone-800'
                 : 'bg-[#1E3A8A] text-white hover:bg-[#172E6E]'

@@ -82,6 +82,12 @@ export function extractYouTubeId(url: string): string | null {
     if (u.pathname.includes('/embed/')) {
       return u.pathname.split('/embed/')[1]?.split('/')[0] || null;
     }
+    if (u.pathname.includes('/live/')) {
+      return u.pathname.split('/live/')[1]?.split('/')[0] || null;
+    }
+    if (u.pathname.includes('/shorts/')) {
+      return u.pathname.split('/shorts/')[1]?.split('/')[0] || null;
+    }
   } catch {
     return null;
   }

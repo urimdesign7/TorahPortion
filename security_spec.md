@@ -1,0 +1,22 @@
+# Security Specification: Weekly Torah Portion Admin Video Overrides
+
+## 1. Data Invariants
+1. **Default-Deny Baseline**: Every unspecified path in Firestore is denied (`read, write: if false`).
+2. **Admin-Only Mutations**: Only verified administrators (`isBootstrappedAdmin()` with `email` in `['urimdesign7@gmail.com', 'urimday@gmail.com']` and `email_verified == true` OR an existing `/admins/{request.auth.uid}` record with verified email) may `create`, `update`, or `delete` documents in `/portion_overrides/{portionId}`.
+3. **Bootstrapped-Admin-Only RBAC Registry**: Only the bootstrapped primary administrator may `create`, `update`, or `delete` `/admins/{userId}` records. Regular users cannot self-assign or escalate roles.
+4. **No PII Exposure**: `/portion_overrides` stores zero PII (only `portionId`, `videoUrl`, `videoTitle`, `isPublished`, `updatedByUid`, `createdAt`, `updatedAt`). `/admins/{userId}` contains no email/phone and is only readable (`get`) by the document owner (`request.auth.uid == userId`) or an admin.
+5. **Path & Payload Validation**: Every write enforces `isValidId()` on document IDs, strict `keys().hasAll(...)` / `keys().hasOnly(...)` checks on creation, `affectedKeys().hasOnly(...)` on update, immutable `createdAt`/`portionId`/`uid`, strict `request.time` timestamps, bounded string lengths, and YouTube HTTPS URL regex validation.
+
+## 2. The "Dirty Dozen" Attack Payloads (Expected: PERMISSION_DENIED)
+1. **Unauthenticated Write to `portion_overrides`**: Anonymous client attempts `setDoc` on `/portion_overrides/289f5a05-5c9d-8045-a926-f699e3015541`. Denied by `isAdmin()`.
+2. **Signed-In Non-Admin Write to `portion_overrides`**: Regular Google user (not bootstrapped email, not in `/admins`) attempts `setDoc`/`updateDoc`. Denied by `isAdmin()`.
+3. **Unverified Email Spoof**: User with matching email but `email_verified: false` attempts write. Denied by `request.auth.token.email_verified == true`.
+4. **Self-Assigned Admin Escalation**: Non-admin user attempts `setDoc` on `/admins/{myUid}` with `role: "admin"`. Denied by `isBootstrappedAdmin()`.
+5. **Shadow Field Injection on Create**: Admin sends `portion_overrides` create payload with extra ghost field `isVerified: true`. Denied by `data.keys().hasOnly(...)`.
+6. **Shadow Field Injection on Update**: Admin sends `portion_overrides` update touching `createdAt` or `ghostField`. Denied by `affectedKeys().hasOnly(['videoUrl', 'videoTitle', 'updatedByUid', 'updatedAt'])`.
+7. **Malicious Non-YouTube / `javascript:` URL**: Admin submits `videoUrl: "javascript:alert(1)"` or `"https://evil.example.com/phish"`. Denied by regex check in `isValidPortionVideoOverride`.
+8. **Resource Exhaustion / 1MB String Poisoning**: Admin submits `videoTitle` > 200 chars or `videoUrl` > 500 chars. Denied by `.size()` checks.
+9. **Path ID Poisoning**: Attacker targets `/portion_overrides/bad$id..with..slash` or > 128 chars. Denied by `isValidId(portionId)`.
+10. **Identity Spoofing**: Admin submits `updatedByUid` matching another user's UID instead of `request.auth.uid`. Denied by `data.updatedByUid == request.auth.uid`.
+11. **Backdated / Forged Timestamp**: Admin submits client-supplied `Date` for `createdAt` or `updatedAt` instead of `serverTimestamp()`. Denied by `== request.time`.
+12. **PII / Admin Registry Enumeration**: Non-admin authenticated user tries `getDocs(collection(db, 'admins'))` or `getDoc(doc(db, 'admins', otherUid))`. Denied by `allow list: if isBootstrappedAdmin() ...` and `allow get: if request.auth.uid == userId || isAdmin()`.

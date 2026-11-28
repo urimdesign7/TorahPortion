@@ -8,9 +8,17 @@ import {
   BookMarked,
   Minus,
   Plus,
+  Pencil,
+  RotateCcw,
+  Save,
 } from 'lucide-react';
 import { FontScale, TorahPortion } from '../types/torah';
 import { extractYouTubeId } from '../utils/weekMatcher';
+import {
+  VIDEO_TITLE_MAX_LENGTH,
+  VIDEO_URL_MAX_LENGTH,
+  normalizeVideoUrlInput,
+} from '../utils/videoValidation';
 
 interface PortionReaderProps {
   portion: TorahPortion;
@@ -19,9 +27,17 @@ interface PortionReaderProps {
   totalCount: number;
   fontScale: FontScale;
   showVideoPlayer: boolean;
+  isAdmin: boolean;
+  hasVideoOverride: boolean;
   onToggleVideoPlayer: () => void;
   onChangeFontScale: (scale: FontScale) => void;
   onToggleCompleted: (id: string) => void;
+  onSaveVideoOverride: (
+    portionId: string,
+    videoUrl: string,
+    videoTitle: string
+  ) => Promise<void>;
+  onResetVideoOverride: (portionId: string) => Promise<void>;
 }
 
 export const PortionReader: React.FC<PortionReaderProps> = ({
@@ -31,19 +47,96 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
   totalCount,
   fontScale,
   showVideoPlayer,
+  isAdmin,
+  hasVideoOverride,
   onToggleVideoPlayer,
   onChangeFontScale,
   onToggleCompleted,
+  onSaveVideoOverride,
+  onResetVideoOverride,
 }) => {
   // -1 means "Show all chapters"
   const [selectedChapterIdx, setSelectedChapterIdx] = useState<number>(0);
+  const [isEditingVideo, setIsEditingVideo] = useState<boolean>(false);
+  const [draftVideoUrl, setDraftVideoUrl] = useState<string>(portion.videoUrl);
+  const [draftVideoTitle, setDraftVideoTitle] = useState<string>(portion.videoTitle);
+  const [videoSaving, setVideoSaving] = useState<boolean>(false);
+  const [videoFeedback, setVideoFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
-  // Reset chapter selection when navigating to a different week
+  // Reset chapter selection & editor state when navigating to a different week
   useEffect(() => {
     setSelectedChapterIdx(0);
+    setIsEditingVideo(false);
+    setVideoFeedback(null);
   }, [portion.id]);
 
+  // Keep draft inputs synchronized when portion or override changes while editor is closed
+  useEffect(() => {
+    if (!isEditingVideo) {
+      setDraftVideoUrl(portion.videoUrl);
+      setDraftVideoTitle(portion.videoTitle);
+    }
+  }, [portion.videoUrl, portion.videoTitle, isEditingVideo]);
+
   const youtubeId = extractYouTubeId(portion.videoUrl);
+  const draftYoutubeId = extractYouTubeId(normalizeVideoUrlInput(draftVideoUrl));
+
+  const handleOpenVideoEditor = () => {
+    setDraftVideoUrl(portion.videoUrl);
+    setDraftVideoTitle(portion.videoTitle);
+    setVideoFeedback(null);
+    setIsEditingVideo(true);
+  };
+
+  const handleSaveVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVideoSaving(true);
+    setVideoFeedback(null);
+    try {
+      await onSaveVideoOverride(portion.id, draftVideoUrl, draftVideoTitle);
+      setIsEditingVideo(false);
+      setVideoFeedback({
+        type: 'success',
+        message: '강의 영상 링크가 저장되었습니다.',
+      });
+    } catch (error) {
+      setVideoFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '강의 영상 링크 저장 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setVideoSaving(false);
+    }
+  };
+
+  const handleResetVideo = async () => {
+    setVideoSaving(true);
+    setVideoFeedback(null);
+    try {
+      await onResetVideoOverride(portion.id);
+      setIsEditingVideo(false);
+      setVideoFeedback({
+        type: 'success',
+        message: '원본 강의 영상 링크로 복원되었습니다.',
+      });
+    } catch (error) {
+      setVideoFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '원본 링크 복원 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setVideoSaving(false);
+    }
+  };
 
   const verseTextClass =
     fontScale === 'sm'
@@ -189,11 +282,15 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
             <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-400">
               해설 강의 및 원문 링크
             </h2>
-            {portion.videoTitle && (
+            {portion.videoTitle ? (
               <p className="mt-1 text-sm font-medium text-stone-800 truncate max-w-xl">
                 {portion.videoTitle}
               </p>
-            )}
+            ) : !youtubeId ? (
+              <p className="mt-1 text-xs text-stone-500">
+                등록된 강의 영상이 없습니다.
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -217,6 +314,17 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
               </button>
             )}
 
+            {isAdmin && !isEditingVideo && (
+              <button
+                type="button"
+                onClick={handleOpenVideoEditor}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-[#1E3A8A]/35 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+              >
+                <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>영상 링크 수정</span>
+              </button>
+            )}
+
             <a
               href={portion.notionUrl}
               target="_blank"
@@ -228,6 +336,135 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
             </a>
           </div>
         </div>
+
+        {videoFeedback && !isEditingVideo && (
+          <p
+            className={`mt-3 text-xs font-medium ${
+              videoFeedback.type === 'success' ? 'text-emerald-700' : 'text-red-700'
+            }`}
+          >
+            {videoFeedback.message}
+          </p>
+        )}
+
+        {isAdmin && isEditingVideo && (
+          <form
+            onSubmit={handleSaveVideo}
+            className="mt-4 p-4 rounded-md border border-stone-200 bg-[#FBF9F5] space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-stone-800">
+                강의 영상 링크 수정 ({portion.koreanName})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingVideo(false);
+                  setVideoFeedback(null);
+                }}
+                aria-label="수정 닫기"
+                className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="video-url-input"
+                className="block text-xs font-medium text-stone-700"
+              >
+                유튜브 링크 (비워두면 영상 숨김)
+              </label>
+              <input
+                id="video-url-input"
+                type="url"
+                value={draftVideoUrl}
+                onChange={(e) => setDraftVideoUrl(e.target.value)}
+                maxLength={VIDEO_URL_MAX_LENGTH}
+                placeholder="https://www.youtube.com/watch?v=... 또는 https://youtu.be/..."
+                className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+              />
+              {draftVideoUrl.trim() && (
+                <p
+                  className={`text-[11px] ${
+                    draftYoutubeId ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {draftYoutubeId
+                    ? `유튜브 영상 ID 확인됨: ${draftYoutubeId}`
+                    : '유효한 유튜브 링크(youtube.com 또는 youtu.be)를 입력해 주세요.'}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="video-title-input"
+                className="block text-xs font-medium text-stone-700"
+              >
+                강의 제목 (선택)
+              </label>
+              <input
+                id="video-title-input"
+                type="text"
+                value={draftVideoTitle}
+                onChange={(e) => setDraftVideoTitle(e.target.value)}
+                maxLength={VIDEO_TITLE_MAX_LENGTH}
+                placeholder="강의 영상 제목 입력"
+                className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+
+            {videoFeedback && (
+              <p
+                className={`text-xs font-medium ${
+                  videoFeedback.type === 'success' ? 'text-emerald-700' : 'text-red-700'
+                }`}
+              >
+                {videoFeedback.message}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div>
+                {hasVideoOverride && (
+                  <button
+                    type="button"
+                    disabled={videoSaving}
+                    onClick={() => void handleResetVideo()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>원본 링크로 복원</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={videoSaving}
+                  onClick={() => {
+                    setIsEditingVideo(false);
+                    setVideoFeedback(null);
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={videoSaving}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#1E3A8A] text-white hover:bg-[#172E6E] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{videoSaving ? '저장 중...' : '저장하기'}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
 
         {showVideoPlayer && youtubeId && (
           <div className="mt-4 aspect-video w-full overflow-hidden rounded-md border border-stone-200 bg-stone-950">
