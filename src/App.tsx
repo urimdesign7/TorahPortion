@@ -17,6 +17,8 @@ import { AdminAuthModal } from './components/AdminAuthModal';
 import { useAuthAdmin } from './hooks/useAuthAdmin';
 import { usePortionVideoOverrides } from './hooks/usePortionVideoOverrides';
 import { usePortionReadingOverrides } from './hooks/usePortionReadingOverrides';
+import { usePortionScriptureVideos } from './hooks/usePortionScriptureVideos';
+import { usePortionMemoryVerseVideos } from './hooks/usePortionMemoryVerseVideos';
 
 const COMPLETED_STORAGE_KEY = 'torah_completed_ids_v1';
 const FONT_SCALE_STORAGE_KEY = 'torah_font_scale_v1';
@@ -52,6 +54,13 @@ export default function App() {
     usePortionVideoOverrides(isAdmin);
   const { readingOverridesMap, saveReadingOverride, resetReadingOverride } =
     usePortionReadingOverrides(isAdmin);
+  const { scriptureVideosMap, saveScriptureVideo, resetScriptureVideo } =
+    usePortionScriptureVideos(isAdmin);
+  const {
+    memoryVerseVideosMap,
+    saveMemoryVerseVideo,
+    resetMemoryVerseVideo,
+  } = usePortionMemoryVerseVideos(isAdmin);
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => {
     try {
@@ -81,7 +90,16 @@ export default function App() {
     return portions.map((p) => {
       const videoOverride = overridesMap[p.id];
       const readingOverride = readingOverridesMap[p.id];
-      if (!videoOverride && !readingOverride) return p;
+      const scriptureVideo = scriptureVideosMap[p.id];
+      const memoryVerseVideo = memoryVerseVideosMap[p.id];
+      if (
+        !videoOverride &&
+        !readingOverride &&
+        !scriptureVideo &&
+        !memoryVerseVideo
+      ) {
+        return p;
+      }
       return {
         ...p,
         ...(videoOverride
@@ -97,9 +115,26 @@ export default function App() {
               britChadashahReading: readingOverride.britChadashahReading,
             }
           : {}),
+        ...(scriptureVideo
+          ? {
+              scriptureVideoUrl: scriptureVideo.scriptureVideoUrl,
+              scriptureVideoTitle: scriptureVideo.scriptureVideoTitle,
+            }
+          : {}),
+        ...(memoryVerseVideo
+          ? {
+              memoryVerseVideoUrl: memoryVerseVideo.memoryVerseVideoUrl,
+              memoryVerseVideoTitle: memoryVerseVideo.memoryVerseVideoTitle,
+            }
+          : {}),
       };
     });
-  }, [overridesMap, readingOverridesMap]);
+  }, [
+    overridesMap,
+    readingOverridesMap,
+    scriptureVideosMap,
+    memoryVerseVideosMap,
+  ]);
 
   const currentPortion = mergedPortions[selectedIndex] || mergedPortions[0];
   const currentVideoOverride = currentPortion
@@ -107,6 +142,12 @@ export default function App() {
     : undefined;
   const currentReadingOverride = currentPortion
     ? readingOverridesMap[currentPortion.id]
+    : undefined;
+  const currentScriptureVideo = currentPortion
+    ? scriptureVideosMap[currentPortion.id]
+    : undefined;
+  const currentMemoryVerseVideo = currentPortion
+    ? memoryVerseVideosMap[currentPortion.id]
     : undefined;
 
   const prevPortion = selectedIndex > 0 ? mergedPortions[selectedIndex - 1] : null;
@@ -260,6 +301,8 @@ export default function App() {
               isAdmin={isAdmin}
               hasVideoOverride={Boolean(currentVideoOverride)}
               hasReadingOverride={Boolean(currentReadingOverride)}
+              hasScriptureVideo={Boolean(currentScriptureVideo)}
+              hasMemoryVerseVideo={Boolean(currentMemoryVerseVideo)}
               onToggleVideoPlayer={() => setShowVideoPlayer((prev) => !prev)}
               onChangeFontScale={handleChangeFontScale}
               onToggleCompleted={handleToggleCompleted}
@@ -267,6 +310,10 @@ export default function App() {
               onResetVideoOverride={resetVideoOverride}
               onSaveReadingOverride={saveReadingOverride}
               onResetReadingOverride={resetReadingOverride}
+              onSaveScriptureVideo={saveScriptureVideo}
+              onResetScriptureVideo={resetScriptureVideo}
+              onSaveMemoryVerseVideo={saveMemoryVerseVideo}
+              onResetMemoryVerseVideo={resetMemoryVerseVideo}
             />
 
             {/* Bottom Week Navigation Mirror */}

@@ -2,9 +2,9 @@
 
 ## 1. Data Invariants
 1. **Default-Deny Baseline**: Every unspecified path in Firestore is denied (`read, write: if false`).
-2. **Admin-Only Mutations**: Only verified administrators (`isBootstrappedAdmin()` with `email` in `['urimdesign7@gmail.com', 'urimday@gmail.com']` and `email_verified == true` OR an existing `/admins/{request.auth.uid}` record with verified email) may `create`, `update`, or `delete` documents in `/portion_overrides/{portionId}` or `/portion_reading_overrides/{portionId}`.
+2. **Admin-Only Mutations**: Only verified administrators (`isBootstrappedAdmin()` with `email` in `['urimdesign7@gmail.com', 'urimday@gmail.com']` and `email_verified == true` OR an existing `/admins/{request.auth.uid}` record with verified email) may `create`, `update`, or `delete` documents in `/portion_overrides/{portionId}`, `/portion_reading_overrides/{portionId}`, `/portion_scripture_videos/{portionId}`, or `/portion_memory_verse_videos/{portionId}`.
 3. **Bootstrapped-Admin-Only RBAC Registry**: Only the bootstrapped primary administrators may `create`, `update`, or `delete` `/admins/{userId}` records. Regular users cannot self-assign or escalate roles.
-4. **No PII Exposure**: `/portion_overrides` and `/portion_reading_overrides` store zero PII (`portionId`, content fields, `isPublished`, `updatedByUid`, `createdAt`, `updatedAt`). `/admins/{userId}` contains no email/phone and is only readable (`get`) by the document owner (`request.auth.uid == userId`) or an admin.
+4. **No PII Exposure**: `/portion_overrides`, `/portion_reading_overrides`, `/portion_scripture_videos`, and `/portion_memory_verse_videos` store zero PII (`portionId`, content fields, `isPublished`, `updatedByUid`, `createdAt`, `updatedAt`). `/admins/{userId}` contains no email/phone and is only readable (`get`) by the document owner (`request.auth.uid == userId`) or an admin.
 5. **Path & Payload Validation**: Every write enforces `isValidId()` on document IDs, strict `keys().hasAll(...)` / `keys().hasOnly(...)` checks on creation, `affectedKeys().hasOnly(...)` on update, immutable `createdAt`/`portionId`/`uid`/`isPublished`, strict `request.time` timestamps, bounded string lengths (`<= 200` for reading ranges and video title, `<= 500` for video URL), and YouTube HTTPS URL regex validation.
 
 ## 2. The "Dirty Dozen" Attack Payloads (Expected: PERMISSION_DENIED)

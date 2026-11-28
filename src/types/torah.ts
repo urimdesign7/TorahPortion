@@ -20,8 +20,12 @@ export interface TorahPortion {
   britChadashahReading: string;
   memoryVerseKorean: string;
   memoryVerseHebrew: string;
+  memoryVerseVideoUrl?: string;
+  memoryVerseVideoTitle?: string;
   videoUrl: string;
   videoTitle: string;
+  scriptureVideoUrl?: string;
+  scriptureVideoTitle?: string;
   chaptersCount: number;
   totalVerses: number;
   chapters: TorahChapter[];

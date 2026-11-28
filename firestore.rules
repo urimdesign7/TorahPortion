@@ -121,6 +121,70 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPortionScriptureVideo(data, portionId) {
+      return data.keys().hasAll([
+          'portionId',
+          'scriptureVideoUrl',
+          'scriptureVideoTitle',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'portionId',
+          'scriptureVideoUrl',
+          'scriptureVideoTitle',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.portionId) &&
+        data.portionId == portionId &&
+        isValidVideoUrl(data.scriptureVideoUrl) &&
+        data.scriptureVideoTitle is string &&
+        data.scriptureVideoTitle.size() <= 200 &&
+        data.isPublished is bool &&
+        data.isPublished == true &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortionMemoryVerseVideo(data, portionId) {
+      return data.keys().hasAll([
+          'portionId',
+          'memoryVerseVideoUrl',
+          'memoryVerseVideoTitle',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'portionId',
+          'memoryVerseVideoUrl',
+          'memoryVerseVideoTitle',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.portionId) &&
+        data.portionId == portionId &&
+        isValidVideoUrl(data.memoryVerseVideoUrl) &&
+        data.memoryVerseVideoTitle is string &&
+        data.memoryVerseVideoTitle.size() <= 200 &&
+        data.isPublished is bool &&
+        data.isPublished == true &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidAdminMember(data, userId) {
       return data.keys().hasAll([
           'uid',
@@ -208,6 +272,70 @@ service cloud.firestore {
           'parashahReading',
           'haftarahReading',
           'britChadashahReading',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().portionId == existing().portionId &&
+        incoming().isPublished == existing().isPublished &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isAdmin();
+    }
+
+    // --- Publicly Readable Scripture Reading YouTube Links (Admin-Only Writes) ---
+    match /portion_scripture_videos/{portionId} {
+      allow get: if isValidId(portionId);
+      allow list: if existing().isPublished == true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isValidPortionScriptureVideo(incoming(), portionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isValidPortionScriptureVideo(incoming(), portionId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'scriptureVideoUrl',
+          'scriptureVideoTitle',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().portionId == existing().portionId &&
+        incoming().isPublished == existing().isPublished &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isAdmin();
+    }
+
+    // --- Publicly Readable Weekly Memory Verse YouTube Links (Admin-Only Writes) ---
+    match /portion_memory_verse_videos/{portionId} {
+      allow get: if isValidId(portionId);
+      allow list: if existing().isPublished == true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isValidPortionMemoryVerseVideo(incoming(), portionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(portionId) &&
+        isValidPortionMemoryVerseVideo(incoming(), portionId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'memoryVerseVideoUrl',
+          'memoryVerseVideoTitle',
           'updatedByUid',
           'updatedAt'
         ]) &&

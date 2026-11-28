@@ -21,6 +21,28 @@ import {
   normalizeVideoUrlInput,
 } from '../utils/videoValidation';
 
+const YouTubeLogoIcon: React.FC<{ muted?: boolean; className?: string }> = ({
+  muted = false,
+  className = 'w-5 h-5',
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
+    <rect
+      x="1.5"
+      y="4.5"
+      width="21"
+      height="15"
+      rx="4.2"
+      fill={muted ? '#A8A29E' : '#DC2626'}
+    />
+    <path d="M10 9L15.8 12L10 15V9Z" fill="#FFFFFF" />
+  </svg>
+);
+
 interface PortionReaderProps {
   portion: TorahPortion;
   isCurrentWeek: boolean;
@@ -31,6 +53,8 @@ interface PortionReaderProps {
   isAdmin: boolean;
   hasVideoOverride: boolean;
   hasReadingOverride: boolean;
+  hasScriptureVideo: boolean;
+  hasMemoryVerseVideo: boolean;
   onToggleVideoPlayer: () => void;
   onChangeFontScale: (scale: FontScale) => void;
   onToggleCompleted: (id: string) => void;
@@ -47,6 +71,18 @@ interface PortionReaderProps {
     britChadashahReading: string
   ) => Promise<void>;
   onResetReadingOverride: (portionId: string) => Promise<void>;
+  onSaveScriptureVideo: (
+    portionId: string,
+    scriptureVideoUrl: string,
+    scriptureVideoTitle: string
+  ) => Promise<void>;
+  onResetScriptureVideo: (portionId: string) => Promise<void>;
+  onSaveMemoryVerseVideo: (
+    portionId: string,
+    memoryVerseVideoUrl: string,
+    memoryVerseVideoTitle: string
+  ) => Promise<void>;
+  onResetMemoryVerseVideo: (portionId: string) => Promise<void>;
 }
 
 export const PortionReader: React.FC<PortionReaderProps> = ({
@@ -59,6 +95,8 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
   isAdmin,
   hasVideoOverride,
   hasReadingOverride,
+  hasScriptureVideo,
+  hasMemoryVerseVideo,
   onToggleVideoPlayer,
   onChangeFontScale,
   onToggleCompleted,
@@ -66,6 +104,10 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
   onResetVideoOverride,
   onSaveReadingOverride,
   onResetReadingOverride,
+  onSaveScriptureVideo,
+  onResetScriptureVideo,
+  onSaveMemoryVerseVideo,
+  onResetMemoryVerseVideo,
 }) => {
   // -1 means "Show all chapters"
   const [selectedChapterIdx, setSelectedChapterIdx] = useState<number>(0);
@@ -94,6 +136,36 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
     message: string;
   } | null>(null);
 
+  const [showScripturePlayer, setShowScripturePlayer] = useState<boolean>(false);
+  const [isEditingScriptureVideo, setIsEditingScriptureVideo] =
+    useState<boolean>(false);
+  const [draftScriptureVideoUrl, setDraftScriptureVideoUrl] = useState<string>(
+    portion.scriptureVideoUrl || ''
+  );
+  const [draftScriptureVideoTitle, setDraftScriptureVideoTitle] =
+    useState<string>(portion.scriptureVideoTitle || '');
+  const [scriptureVideoSaving, setScriptureVideoSaving] =
+    useState<boolean>(false);
+  const [scriptureVideoFeedback, setScriptureVideoFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const [showMemoryVersePlayer, setShowMemoryVersePlayer] =
+    useState<boolean>(false);
+  const [isEditingMemoryVerseVideo, setIsEditingMemoryVerseVideo] =
+    useState<boolean>(false);
+  const [draftMemoryVerseVideoUrl, setDraftMemoryVerseVideoUrl] =
+    useState<string>(portion.memoryVerseVideoUrl || '');
+  const [draftMemoryVerseVideoTitle, setDraftMemoryVerseVideoTitle] =
+    useState<string>(portion.memoryVerseVideoTitle || '');
+  const [memoryVerseVideoSaving, setMemoryVerseVideoSaving] =
+    useState<boolean>(false);
+  const [memoryVerseVideoFeedback, setMemoryVerseVideoFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
   // Reset chapter selection & editor state when navigating to a different week
   useEffect(() => {
     setSelectedChapterIdx(0);
@@ -101,6 +173,12 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
     setVideoFeedback(null);
     setIsEditingReadings(false);
     setReadingsFeedback(null);
+    setShowScripturePlayer(false);
+    setIsEditingScriptureVideo(false);
+    setScriptureVideoFeedback(null);
+    setShowMemoryVersePlayer(false);
+    setIsEditingMemoryVerseVideo(false);
+    setMemoryVerseVideoFeedback(null);
   }, [portion.id]);
 
   // Keep draft inputs synchronized when portion or override changes while editor is closed
@@ -124,8 +202,40 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
     isEditingReadings,
   ]);
 
+  useEffect(() => {
+    if (!isEditingScriptureVideo) {
+      setDraftScriptureVideoUrl(portion.scriptureVideoUrl || '');
+      setDraftScriptureVideoTitle(portion.scriptureVideoTitle || '');
+    }
+  }, [
+    portion.scriptureVideoUrl,
+    portion.scriptureVideoTitle,
+    isEditingScriptureVideo,
+  ]);
+
+  useEffect(() => {
+    if (!isEditingMemoryVerseVideo) {
+      setDraftMemoryVerseVideoUrl(portion.memoryVerseVideoUrl || '');
+      setDraftMemoryVerseVideoTitle(portion.memoryVerseVideoTitle || '');
+    }
+  }, [
+    portion.memoryVerseVideoUrl,
+    portion.memoryVerseVideoTitle,
+    isEditingMemoryVerseVideo,
+  ]);
+
   const youtubeId = extractYouTubeId(portion.videoUrl);
   const draftYoutubeId = extractYouTubeId(normalizeVideoUrlInput(draftVideoUrl));
+  const scriptureYoutubeId = extractYouTubeId(portion.scriptureVideoUrl || '');
+  const draftScriptureYoutubeId = extractYouTubeId(
+    normalizeVideoUrlInput(draftScriptureVideoUrl)
+  );
+  const memoryVerseYoutubeId = extractYouTubeId(
+    portion.memoryVerseVideoUrl || ''
+  );
+  const draftMemoryVerseYoutubeId = extractYouTubeId(
+    normalizeVideoUrlInput(draftMemoryVerseVideoUrl)
+  );
 
   const handleOpenVideoEditor = () => {
     setDraftVideoUrl(portion.videoUrl);
@@ -238,6 +348,124 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       });
     } finally {
       setReadingsSaving(false);
+    }
+  };
+
+  const handleOpenScriptureVideoEditor = () => {
+    setDraftScriptureVideoUrl(portion.scriptureVideoUrl || '');
+    setDraftScriptureVideoTitle(portion.scriptureVideoTitle || '');
+    setScriptureVideoFeedback(null);
+    setIsEditingScriptureVideo(true);
+  };
+
+  const handleSaveScriptureVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setScriptureVideoSaving(true);
+    setScriptureVideoFeedback(null);
+    try {
+      await onSaveScriptureVideo(
+        portion.id,
+        draftScriptureVideoUrl,
+        draftScriptureVideoTitle
+      );
+      setIsEditingScriptureVideo(false);
+      setScriptureVideoFeedback({
+        type: 'success',
+        message: '성경 본문 유튜브 링크가 저장되었습니다.',
+      });
+    } catch (error) {
+      setScriptureVideoFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '성경 본문 유튜브 링크 저장 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setScriptureVideoSaving(false);
+    }
+  };
+
+  const handleResetScriptureVideo = async () => {
+    setScriptureVideoSaving(true);
+    setScriptureVideoFeedback(null);
+    try {
+      await onResetScriptureVideo(portion.id);
+      setIsEditingScriptureVideo(false);
+      setShowScripturePlayer(false);
+      setScriptureVideoFeedback({
+        type: 'success',
+        message: '성경 본문 유튜브 링크가 삭제되었습니다.',
+      });
+    } catch (error) {
+      setScriptureVideoFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '성경 본문 유튜브 링크 삭제 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setScriptureVideoSaving(false);
+    }
+  };
+
+  const handleOpenMemoryVerseVideoEditor = () => {
+    setDraftMemoryVerseVideoUrl(portion.memoryVerseVideoUrl || '');
+    setDraftMemoryVerseVideoTitle(portion.memoryVerseVideoTitle || '');
+    setMemoryVerseVideoFeedback(null);
+    setIsEditingMemoryVerseVideo(true);
+  };
+
+  const handleSaveMemoryVerseVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMemoryVerseVideoSaving(true);
+    setMemoryVerseVideoFeedback(null);
+    try {
+      await onSaveMemoryVerseVideo(
+        portion.id,
+        draftMemoryVerseVideoUrl,
+        draftMemoryVerseVideoTitle
+      );
+      setIsEditingMemoryVerseVideo(false);
+      setMemoryVerseVideoFeedback({
+        type: 'success',
+        message: '주간 암송 말씀 유튜브 링크가 저장되었습니다.',
+      });
+    } catch (error) {
+      setMemoryVerseVideoFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '주간 암송 말씀 유튜브 링크 저장 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setMemoryVerseVideoSaving(false);
+    }
+  };
+
+  const handleResetMemoryVerseVideo = async () => {
+    setMemoryVerseVideoSaving(true);
+    setMemoryVerseVideoFeedback(null);
+    try {
+      await onResetMemoryVerseVideo(portion.id);
+      setIsEditingMemoryVerseVideo(false);
+      setShowMemoryVersePlayer(false);
+      setMemoryVerseVideoFeedback({
+        type: 'success',
+        message: '주간 암송 말씀 유튜브 링크가 삭제되었습니다.',
+      });
+    } catch (error) {
+      setMemoryVerseVideoFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : '주간 암송 말씀 유튜브 링크 삭제 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setMemoryVerseVideoSaving(false);
     }
   };
 
@@ -504,16 +732,259 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       </section>
 
       {/* Memory Verse Pull Quote */}
-      {(portion.memoryVerseHebrew || portion.memoryVerseKorean) && (
+      {(portion.memoryVerseHebrew ||
+        portion.memoryVerseKorean ||
+        memoryVerseYoutubeId ||
+        isAdmin) && (
         <section
           id="memory-verse"
           aria-label="주간 암송 구절"
           className="my-8 py-7 border-y border-stone-200 bg-[#FBF9F5]/60 px-4 sm:px-6 scroll-mt-24"
         >
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-widest text-stone-500 mb-4">
-            <BookMarked className="w-3.5 h-3.5 text-[#78350F]" aria-hidden="true" />
-            <span>주간 암송 말씀</span>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-widest text-stone-500">
+                <BookMarked className="w-3.5 h-3.5 text-[#78350F]" aria-hidden="true" />
+                <span>주간 암송 말씀</span>
+              </div>
+
+              {memoryVerseYoutubeId ? (
+                <button
+                  type="button"
+                  onClick={() => setShowMemoryVersePlayer((prev) => !prev)}
+                  title={
+                    portion.memoryVerseVideoTitle ||
+                    '주간 암송 말씀 유튜브 영상 보기'
+                  }
+                  aria-label={
+                    showMemoryVersePlayer
+                      ? '주간 암송 말씀 유튜브 영상 닫기'
+                      : '주간 암송 말씀 유튜브 영상 보기'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    showMemoryVersePlayer
+                      ? 'border-red-300 bg-red-50 text-red-800'
+                      : 'border-stone-200 bg-white text-stone-700 hover:border-red-300 hover:bg-red-50/60'
+                  }`}
+                >
+                  <YouTubeLogoIcon className="w-4 h-4 shrink-0" />
+                  <span>{showMemoryVersePlayer ? '영상 닫기' : '유튜브'}</span>
+                </button>
+              ) : isAdmin ? (
+                <button
+                  type="button"
+                  onClick={handleOpenMemoryVerseVideoEditor}
+                  title="주간 암송 말씀 유튜브 링크 추가"
+                  aria-label="주간 암송 말씀 유튜브 링크 추가"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[#1E3A8A]/35 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <YouTubeLogoIcon className="w-4 h-4 shrink-0" />
+                  <span>유튜브 링크 추가</span>
+                </button>
+              ) : (
+                <span
+                  title="등록된 주간 암송 말씀 유튜브 영상이 없습니다"
+                  aria-label="주간 암송 말씀 유튜브 아이콘"
+                  className="inline-flex items-center opacity-45"
+                >
+                  <YouTubeLogoIcon muted className="w-5 h-5" />
+                </span>
+              )}
+
+              {isAdmin && memoryVerseYoutubeId && !isEditingMemoryVerseVideo && (
+                <button
+                  type="button"
+                  onClick={handleOpenMemoryVerseVideoEditor}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#1E3A8A]/35 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>링크 수정</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {memoryVerseVideoFeedback && !isEditingMemoryVerseVideo && (
+            <p
+              className={`mb-4 text-xs font-medium ${
+                memoryVerseVideoFeedback.type === 'success'
+                  ? 'text-emerald-700'
+                  : 'text-red-700'
+              }`}
+            >
+              {memoryVerseVideoFeedback.message}
+            </p>
+          )}
+
+          {isAdmin && isEditingMemoryVerseVideo && (
+            <form
+              onSubmit={handleSaveMemoryVerseVideo}
+              className="mb-5 p-4 rounded-md border border-stone-200 bg-white space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-stone-800">
+                  주간 암송 말씀 유튜브 링크 설정 ({portion.koreanName})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditingMemoryVerseVideo(false);
+                    setMemoryVerseVideoFeedback(null);
+                  }}
+                  aria-label="주간 암송 말씀 유튜브 설정 닫기"
+                  className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="memory-verse-video-url-input"
+                  className="block text-xs font-medium text-stone-700"
+                >
+                  유튜브 링크 (비워두면 연결 해제)
+                </label>
+                <input
+                  id="memory-verse-video-url-input"
+                  type="url"
+                  value={draftMemoryVerseVideoUrl}
+                  onChange={(e) => setDraftMemoryVerseVideoUrl(e.target.value)}
+                  maxLength={VIDEO_URL_MAX_LENGTH}
+                  placeholder="https://www.youtube.com/watch?v=... 또는 https://youtu.be/..."
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+                />
+                {draftMemoryVerseVideoUrl.trim() && (
+                  <p
+                    className={`text-[11px] ${
+                      draftMemoryVerseYoutubeId
+                        ? 'text-emerald-700'
+                        : 'text-amber-700'
+                    }`}
+                  >
+                    {draftMemoryVerseYoutubeId
+                      ? `유튜브 영상 ID 확인됨: ${draftMemoryVerseYoutubeId}`
+                      : '유효한 유튜브 링크(youtube.com 또는 youtu.be)를 입력해 주세요.'}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="memory-verse-video-title-input"
+                  className="block text-xs font-medium text-stone-700"
+                >
+                  영상 제목 (선택)
+                </label>
+                <input
+                  id="memory-verse-video-title-input"
+                  type="text"
+                  value={draftMemoryVerseVideoTitle}
+                  onChange={(e) => setDraftMemoryVerseVideoTitle(e.target.value)}
+                  maxLength={VIDEO_TITLE_MAX_LENGTH}
+                  placeholder="예: 봐예쩨 주간 암송 말씀 낭독"
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+
+              {memoryVerseVideoFeedback && (
+                <p
+                  className={`text-xs font-medium ${
+                    memoryVerseVideoFeedback.type === 'success'
+                      ? 'text-emerald-700'
+                      : 'text-red-700'
+                  }`}
+                >
+                  {memoryVerseVideoFeedback.message}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div>
+                  {hasMemoryVerseVideo && (
+                    <button
+                      type="button"
+                      disabled={memoryVerseVideoSaving}
+                      onClick={() => void handleResetMemoryVerseVideo()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>링크 삭제</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={memoryVerseVideoSaving}
+                    onClick={() => {
+                      setIsEditingMemoryVerseVideo(false);
+                      setMemoryVerseVideoFeedback(null);
+                    }}
+                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={memoryVerseVideoSaving}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#1E3A8A] text-white hover:bg-[#172E6E] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{memoryVerseVideoSaving ? '저장 중...' : '저장하기'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {showMemoryVersePlayer && memoryVerseYoutubeId && (
+            <div className="mb-5 rounded-md border border-stone-200 bg-white p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <YouTubeLogoIcon className="w-4 h-4 shrink-0" />
+                  <span className="text-xs font-semibold text-stone-800 truncate">
+                    {portion.memoryVerseVideoTitle ||
+                      `${portion.koreanName} 주간 암송 말씀 영상`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {portion.memoryVerseVideoUrl && (
+                    <a
+                      href={portion.memoryVerseVideoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline underline-offset-4"
+                    >
+                      <span>유튜브에서 열기</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowMemoryVersePlayer(false)}
+                    aria-label="영상 닫기"
+                    className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="aspect-video w-full overflow-hidden rounded-md border border-stone-200 bg-stone-950">
+                <iframe
+                  className="w-full h-full"
+                  src={`https://www.youtube.com/embed/${memoryVerseYoutubeId}?rel=0`}
+                  title={
+                    portion.memoryVerseVideoTitle ||
+                    `${portion.koreanName} 주간 암송 말씀 영상`
+                  }
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            </div>
+          )}
 
           {portion.memoryVerseHebrew && (
             <p
@@ -741,9 +1212,64 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       <section id="scripture" aria-label="성경 본문" className="pt-8 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
-            <h2 className="text-lg font-serif-kr font-bold text-stone-900">
-              성경 본문 읽기
-            </h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-lg font-serif-kr font-bold text-stone-900">
+                성경 본문 읽기
+              </h2>
+
+              {scriptureYoutubeId ? (
+                <button
+                  type="button"
+                  onClick={() => setShowScripturePlayer((prev) => !prev)}
+                  title={
+                    portion.scriptureVideoTitle || '성경 본문 유튜브 영상 보기'
+                  }
+                  aria-label={
+                    showScripturePlayer
+                      ? '성경 본문 유튜브 영상 닫기'
+                      : '성경 본문 유튜브 영상 보기'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    showScripturePlayer
+                      ? 'border-red-300 bg-red-50 text-red-800'
+                      : 'border-stone-200 bg-white text-stone-700 hover:border-red-300 hover:bg-red-50/60'
+                  }`}
+                >
+                  <YouTubeLogoIcon className="w-4 h-4 shrink-0" />
+                  <span>{showScripturePlayer ? '영상 닫기' : '유튜브'}</span>
+                </button>
+              ) : isAdmin ? (
+                <button
+                  type="button"
+                  onClick={handleOpenScriptureVideoEditor}
+                  title="성경 본문 유튜브 링크 추가"
+                  aria-label="성경 본문 유튜브 링크 추가"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[#1E3A8A]/35 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <YouTubeLogoIcon className="w-4 h-4 shrink-0" />
+                  <span>유튜브 링크 추가</span>
+                </button>
+              ) : (
+                <span
+                  title="등록된 성경 본문 유튜브 영상이 없습니다"
+                  aria-label="성경 본문 유튜브 아이콘"
+                  className="inline-flex items-center opacity-45"
+                >
+                  <YouTubeLogoIcon muted className="w-5 h-5" />
+                </span>
+              )}
+
+              {isAdmin && scriptureYoutubeId && !isEditingScriptureVideo && (
+                <button
+                  type="button"
+                  onClick={handleOpenScriptureVideoEditor}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#1E3A8A]/35 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>링크 수정</span>
+                </button>
+              )}
+            </div>
             <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
               {portion.chaptersCount}개 장 · 총 {portion.totalVerses}절 수록
             </p>
@@ -791,6 +1317,186 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
             </button>
           </div>
         </div>
+
+        {scriptureVideoFeedback && !isEditingScriptureVideo && (
+          <p
+            className={`mb-4 text-xs font-medium ${
+              scriptureVideoFeedback.type === 'success'
+                ? 'text-emerald-700'
+                : 'text-red-700'
+            }`}
+          >
+            {scriptureVideoFeedback.message}
+          </p>
+        )}
+
+        {isAdmin && isEditingScriptureVideo && (
+          <form
+            onSubmit={handleSaveScriptureVideo}
+            className="mb-6 p-4 rounded-md border border-stone-200 bg-[#FBF9F5] space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-stone-800">
+                성경 본문 유튜브 링크 설정 ({portion.koreanName})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingScriptureVideo(false);
+                  setScriptureVideoFeedback(null);
+                }}
+                aria-label="성경 본문 유튜브 설정 닫기"
+                className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="scripture-video-url-input"
+                className="block text-xs font-medium text-stone-700"
+              >
+                유튜브 링크 (비워두면 연결 해제)
+              </label>
+              <input
+                id="scripture-video-url-input"
+                type="url"
+                value={draftScriptureVideoUrl}
+                onChange={(e) => setDraftScriptureVideoUrl(e.target.value)}
+                maxLength={VIDEO_URL_MAX_LENGTH}
+                placeholder="https://www.youtube.com/watch?v=... 또는 https://youtu.be/..."
+                className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+              />
+              {draftScriptureVideoUrl.trim() && (
+                <p
+                  className={`text-[11px] ${
+                    draftScriptureYoutubeId ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {draftScriptureYoutubeId
+                    ? `유튜브 영상 ID 확인됨: ${draftScriptureYoutubeId}`
+                    : '유효한 유튜브 링크(youtube.com 또는 youtu.be)를 입력해 주세요.'}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="scripture-video-title-input"
+                className="block text-xs font-medium text-stone-700"
+              >
+                영상 제목 (선택)
+              </label>
+              <input
+                id="scripture-video-title-input"
+                type="text"
+                value={draftScriptureVideoTitle}
+                onChange={(e) => setDraftScriptureVideoTitle(e.target.value)}
+                maxLength={VIDEO_TITLE_MAX_LENGTH}
+                placeholder="예: 봐예쩨 성경 본문 낭독"
+                className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-md text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+
+            {scriptureVideoFeedback && (
+              <p
+                className={`text-xs font-medium ${
+                  scriptureVideoFeedback.type === 'success'
+                    ? 'text-emerald-700'
+                    : 'text-red-700'
+                }`}
+              >
+                {scriptureVideoFeedback.message}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div>
+                {hasScriptureVideo && (
+                  <button
+                    type="button"
+                    disabled={scriptureVideoSaving}
+                    onClick={() => void handleResetScriptureVideo()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>링크 삭제</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={scriptureVideoSaving}
+                  onClick={() => {
+                    setIsEditingScriptureVideo(false);
+                    setScriptureVideoFeedback(null);
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={scriptureVideoSaving}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#1E3A8A] text-white hover:bg-[#172E6E] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{scriptureVideoSaving ? '저장 중...' : '저장하기'}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {showScripturePlayer && scriptureYoutubeId && (
+          <div className="mb-6 rounded-md border border-stone-200 bg-[#FBF9F5] p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <YouTubeLogoIcon className="w-4 h-4 shrink-0" />
+                <span className="text-xs font-semibold text-stone-800 truncate">
+                  {portion.scriptureVideoTitle ||
+                    `${portion.koreanName} 성경 본문 영상`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {portion.scriptureVideoUrl && (
+                  <a
+                    href={portion.scriptureVideoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline underline-offset-4"
+                  >
+                    <span>유튜브에서 열기</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowScripturePlayer(false)}
+                  aria-label="영상 닫기"
+                  className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="aspect-video w-full overflow-hidden rounded-md border border-stone-200 bg-stone-950">
+              <iframe
+                className="w-full h-full"
+                src={`https://www.youtube.com/embed/${scriptureYoutubeId}?rel=0`}
+                title={
+                  portion.scriptureVideoTitle ||
+                  `${portion.koreanName} 성경 본문 영상`
+                }
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        )}
 
         {/* Chapter Tabs */}
         {portion.chapters.length > 0 ? (

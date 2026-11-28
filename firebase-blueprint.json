@@ -169,6 +169,120 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PortionScriptureVideo": {
+      "title": "PortionScriptureVideo",
+      "description": "Admin-managed YouTube video URL and title linked to the Scripture Reading section of a Torah portion.",
+      "type": "object",
+      "properties": {
+        "portionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique Torah portion document ID matching portion.id."
+        },
+        "scriptureVideoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(|https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/[A-Za-z0-9_\\-?=&/%#+.]+)$",
+          "description": "YouTube URL for scripture reading or empty string to clear."
+        },
+        "scriptureVideoTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Optional title for the scripture reading video."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Public visibility flag for scripture reading YouTube links."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who last updated this link."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the scripture video document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the scripture video document was last updated."
+        }
+      },
+      "required": [
+        "portionId",
+        "scriptureVideoUrl",
+        "scriptureVideoTitle",
+        "isPublished",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortionMemoryVerseVideo": {
+      "title": "PortionMemoryVerseVideo",
+      "description": "Admin-managed YouTube video URL and title linked to the Weekly Memory Verse section of a Torah portion.",
+      "type": "object",
+      "properties": {
+        "portionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique Torah portion document ID matching portion.id."
+        },
+        "memoryVerseVideoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(|https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/[A-Za-z0-9_\\-?=&/%#+.]+)$",
+          "description": "YouTube URL for weekly memory verse or empty string to clear."
+        },
+        "memoryVerseVideoTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Optional title for the weekly memory verse video."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Public visibility flag for weekly memory verse YouTube links."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who last updated this link."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memory verse video document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memory verse video document was last updated."
+        }
+      },
+      "required": [
+        "portionId",
+        "memoryVerseVideoUrl",
+        "memoryVerseVideoTitle",
+        "isPublished",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -179,6 +293,14 @@
     "/portion_reading_overrides/{portionId}": {
       "schema": { "$ref": "#/entities/PortionReadingOverride" },
       "description": "Publicly readable weekly scripture reading range overrides; writable only by verified admins."
+    },
+    "/portion_scripture_videos/{portionId}": {
+      "schema": { "$ref": "#/entities/PortionScriptureVideo" },
+      "description": "Publicly readable scripture reading YouTube links; writable only by verified admins."
+    },
+    "/portion_memory_verse_videos/{portionId}": {
+      "schema": { "$ref": "#/entities/PortionMemoryVerseVideo" },
+      "description": "Publicly readable weekly memory verse YouTube links; writable only by verified admins."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminMember" },
