@@ -157,3 +157,98 @@ export function validateAdminMemberInput(
     data: { uid, label },
   };
 }
+
+export const REMITTANCE_RECIPIENT_MAX_LENGTH = 60;
+export const REMITTANCE_NOTICE_MAX_LENGTH = 400;
+export const REMITTANCE_URL_MAX_LENGTH = 500;
+export const REMITTANCE_REQUIRED_URL_REGEX =
+  /^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9_\-?=&/%#+.@]*)?$/;
+
+export function normalizeRemittanceUrlInput(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+
+  const embeddedHttpsMatch = trimmed.match(/https?:\/\/[^\s]+/i);
+  const candidate = embeddedHttpsMatch ? embeddedHttpsMatch[0] : trimmed;
+
+  if (candidate.startsWith('http://')) {
+    return `https://${candidate.slice('http://'.length)}`;
+  }
+  if (/^(qr|link)\.kakaopay\.com\//i.test(candidate)) {
+    return `https://${candidate}`;
+  }
+  return candidate;
+}
+
+export function validateRemittanceSettingsInput(input: {
+  recipientLabel: string;
+  remittanceUrl: string;
+  noticeMessage: string;
+}): ValidationResult<{
+  recipientLabel: string;
+  remittanceUrl: string;
+  secondaryRemittanceUrl: string;
+  noticeMessage: string;
+}> {
+  const recipientLabel = input.recipientLabel.trim();
+  if (!recipientLabel || recipientLabel.length > REMITTANCE_RECIPIENT_MAX_LENGTH) {
+    return {
+      ok: false,
+      message: `후원 받는 곳 이름을 1~${REMITTANCE_RECIPIENT_MAX_LENGTH}자로 입력해 주세요.`,
+    };
+  }
+
+  const remittanceUrl = normalizeRemittanceUrlInput(input.remittanceUrl);
+  if (!remittanceUrl || remittanceUrl.length > REMITTANCE_URL_MAX_LENGTH) {
+    return {
+      ok: false,
+      message: `카카오페이 자동 송금 링크를 1~${REMITTANCE_URL_MAX_LENGTH}자로 입력해 주세요.`,
+    };
+  }
+  if (!REMITTANCE_REQUIRED_URL_REGEX.test(remittanceUrl)) {
+    return {
+      ok: false,
+      message:
+        '카카오페이 송금 링크는 https://로 시작하는 올바른 주소여야 합니다. (예: https://link.kakaopay.com/... 또는 https://qr.kakaopay.com/...)',
+    };
+  }
+
+  const noticeMessage = input.noticeMessage.trim();
+  if (noticeMessage.length > REMITTANCE_NOTICE_MAX_LENGTH) {
+    return {
+      ok: false,
+      message: `안내 문구는 최대 ${REMITTANCE_NOTICE_MAX_LENGTH}자까지 입력할 수 있습니다.`,
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      recipientLabel,
+      remittanceUrl,
+      secondaryRemittanceUrl: '',
+      noticeMessage,
+    },
+  };
+}
+
+export function detectRemittanceProvider(rawUrl: string): {
+  name: string;
+} {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    if (host.includes('kakaopay.com')) {
+      return { name: '카카오페이' };
+    }
+    if (host.includes('naver.me') || host.includes('pay.naver.com')) {
+      return { name: '네이버페이' };
+    }
+    if (host.includes('paypal.com') || host.includes('paypal.me')) {
+      return { name: 'PayPal' };
+    }
+  } catch {
+    // ignore URL parse error
+  }
+  return { name: '간편 송금' };
+}
+

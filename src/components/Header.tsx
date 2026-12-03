@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarCheck, BookOpen, ShieldCheck, Lock } from 'lucide-react';
+import { CalendarCheck, BookOpen, ShieldCheck, Lock, Heart } from 'lucide-react';
 
 interface HeaderProps {
   isCurrentWeek: boolean;
@@ -9,6 +9,7 @@ interface HeaderProps {
   onOpenThisWeekVideo: () => void;
   onOpenMobileIndex: () => void;
   onOpenAdminModal: () => void;
+  onOpenDonationModal: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -19,6 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenThisWeekVideo,
   onOpenMobileIndex,
   onOpenAdminModal,
+  onOpenDonationModal,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-stone-200">
@@ -66,6 +68,15 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 3: Primary Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenDonationModal}
+            aria-label="후원 및 자동 송금"
+            title="후원 및 자동 송금"
+            className="w-10 h-10 rounded-md border border-[#78350F]/30 bg-[#78350F]/8 text-[#78350F] hover:bg-[#78350F]/14 transition-colors shrink-0 flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
+          >
+            <Heart className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={onOpenAdminModal}

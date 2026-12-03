@@ -14,11 +14,13 @@ import { PortionIndexRail } from './components/PortionIndexRail';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { AdminAuthModal } from './components/AdminAuthModal';
+import { DonationModal } from './components/DonationModal';
 import { useAuthAdmin } from './hooks/useAuthAdmin';
 import { usePortionVideoOverrides } from './hooks/usePortionVideoOverrides';
 import { usePortionReadingOverrides } from './hooks/usePortionReadingOverrides';
 import { usePortionScriptureVideos } from './hooks/usePortionScriptureVideos';
 import { usePortionMemoryVerseVideos } from './hooks/usePortionMemoryVerseVideos';
+import { useDonationSettings } from './hooks/useDonationSettings';
 
 const COMPLETED_STORAGE_KEY = 'torah_completed_ids_v1';
 const FONT_SCALE_STORAGE_KEY = 'torah_font_scale_v1';
@@ -36,6 +38,7 @@ export default function App() {
   const [isMobileIndexOpen, setIsMobileIndexOpen] = useState<boolean>(false);
   const [showVideoPlayer, setShowVideoPlayer] = useState<boolean>(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
+  const [isDonationModalOpen, setIsDonationModalOpen] = useState<boolean>(false);
 
   const {
     user,
@@ -61,6 +64,8 @@ export default function App() {
     saveMemoryVerseVideo,
     resetMemoryVerseVideo,
   } = usePortionMemoryVerseVideos(isAdmin);
+  const { donationSettings, saveDonationSettings, resetDonationSettings } =
+    useDonationSettings(isAdmin);
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => {
     try {
@@ -269,6 +274,7 @@ export default function App() {
         onOpenThisWeekVideo={handleOpenThisWeekVideo}
         onOpenMobileIndex={() => setIsMobileIndexOpen(true)}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
+        onOpenDonationModal={() => setIsDonationModalOpen(true)}
       />
 
       <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
@@ -347,6 +353,13 @@ export default function App() {
             <span>키보드 단축키: ← 이전 · Home 이번 주 · → 다음</span>
             <button
               type="button"
+              onClick={() => setIsDonationModalOpen(true)}
+              className="text-[#78350F] hover:text-stone-900 font-medium underline underline-offset-4 cursor-pointer"
+            >
+              후원하기 (자동 송금)
+            </button>
+            <button
+              type="button"
               onClick={() => setIsAdminModalOpen(true)}
               className="text-stone-600 hover:text-stone-900 underline underline-offset-4 cursor-pointer"
             >
@@ -377,6 +390,16 @@ export default function App() {
         onLogout={logout}
         onGrantAdmin={grantAdminAccess}
         onRevokeAdmin={revokeAdminAccess}
+      />
+
+      <DonationModal
+        isOpen={isDonationModalOpen}
+        onClose={() => setIsDonationModalOpen(false)}
+        donationSettings={donationSettings}
+        isAdmin={isAdmin}
+        onSaveDonationSettings={saveDonationSettings}
+        onResetDonationSettings={resetDonationSettings}
+        onOpenAdminLogin={() => setIsAdminModalOpen(true)}
       />
 
       <OfflineIndicator />

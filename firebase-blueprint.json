@@ -283,6 +283,78 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "RemittanceSettings": {
+      "title": "RemittanceSettings",
+      "description": "Admin-managed automatic remittance links and donation display metadata without exposing bank account numbers.",
+      "type": "object",
+      "properties": {
+        "settingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fixed document identifier ('default')."
+        },
+        "recipientLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name for the donation recipient or ministry."
+        },
+        "remittanceUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^https://[A-Za-z0-9.\\-]+(/[A-Za-z0-9_\\-?=&/%#+.@]*)?$",
+          "description": "Primary HTTPS automatic remittance link (e.g., toss.me, qr.kakaopay.com)."
+        },
+        "secondaryRemittanceUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(|https://[A-Za-z0-9.\\-]+(/[A-Za-z0-9_\\-?=&/%#+.@]*)?)$",
+          "description": "Optional secondary HTTPS automatic remittance link."
+        },
+        "noticeMessage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400,
+          "description": "Optional donation guidance message."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Public visibility flag for automatic remittance donation settings."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who last updated remittance settings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when remittance settings were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when remittance settings were last updated."
+        }
+      },
+      "required": [
+        "settingId",
+        "recipientLabel",
+        "remittanceUrl",
+        "secondaryRemittanceUrl",
+        "noticeMessage",
+        "isPublished",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -301,6 +373,10 @@
     "/portion_memory_verse_videos/{portionId}": {
       "schema": { "$ref": "#/entities/PortionMemoryVerseVideo" },
       "description": "Publicly readable weekly memory verse YouTube links; writable only by verified admins."
+    },
+    "/remittance_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/RemittanceSettings" },
+      "description": "Publicly readable automatic remittance donation links (no bank account numbers); writable only by verified admins."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminMember" },

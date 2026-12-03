@@ -52,6 +52,15 @@ service cloud.firestore {
         );
     }
 
+    function isValidHttpsUrl(url, allowEmpty) {
+      return url is string &&
+        url.size() <= 500 &&
+        (
+          (allowEmpty && url == '') ||
+          url.matches('^https://[A-Za-z0-9.\\-]+(/[A-Za-z0-9_\\-?=&/%#+.@]*)?$')
+        );
+    }
+
     function isValidPortionVideoOverride(data, portionId) {
       return data.keys().hasAll([
           'portionId',
@@ -177,6 +186,46 @@ service cloud.firestore {
         isValidVideoUrl(data.memoryVerseVideoUrl) &&
         data.memoryVerseVideoTitle is string &&
         data.memoryVerseVideoTitle.size() <= 200 &&
+        data.isPublished is bool &&
+        data.isPublished == true &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRemittanceSettings(data, settingId) {
+      return data.keys().hasAll([
+          'settingId',
+          'recipientLabel',
+          'remittanceUrl',
+          'secondaryRemittanceUrl',
+          'noticeMessage',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'settingId',
+          'recipientLabel',
+          'remittanceUrl',
+          'secondaryRemittanceUrl',
+          'noticeMessage',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.settingId) &&
+        data.settingId == settingId &&
+        data.recipientLabel is string &&
+        data.recipientLabel.size() >= 1 &&
+        data.recipientLabel.size() <= 60 &&
+        isValidHttpsUrl(data.remittanceUrl, false) &&
+        isValidHttpsUrl(data.secondaryRemittanceUrl, true) &&
+        data.noticeMessage is string &&
+        data.noticeMessage.size() <= 400 &&
         data.isPublished is bool &&
         data.isPublished == true &&
         isValidId(data.updatedByUid) &&
@@ -347,6 +396,43 @@ service cloud.firestore {
 
       allow delete: if isVerifiedUser() &&
         isValidId(portionId) &&
+        isAdmin();
+    }
+
+    // --- Publicly Readable Automatic Remittance Links (No Bank Account Numbers, Admin-Only Writes) ---
+    match /remittance_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'default';
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(settingId) &&
+        settingId == 'default' &&
+        isValidRemittanceSettings(incoming(), settingId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(settingId) &&
+        settingId == 'default' &&
+        isValidRemittanceSettings(incoming(), settingId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'recipientLabel',
+          'remittanceUrl',
+          'secondaryRemittanceUrl',
+          'noticeMessage',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().settingId == existing().settingId &&
+        incoming().isPublished == existing().isPublished &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(settingId) &&
+        settingId == 'default' &&
         isAdmin();
     }
 
