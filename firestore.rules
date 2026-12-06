@@ -264,6 +264,189 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidVisitLog(data, visitId) {
+      return data.keys().hasAll([
+          'visitId',
+          'dateKey',
+          'sourceCategory',
+          'sourceDetail',
+          'deviceType',
+          'portionId',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visitId',
+          'dateKey',
+          'sourceCategory',
+          'sourceDetail',
+          'deviceType',
+          'portionId',
+          'displayMode',
+          'createdAt'
+        ]) &&
+        isValidId(data.visitId) &&
+        data.visitId == visitId &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.sourceCategory is string &&
+        data.sourceCategory in [
+          'direct',
+          'kakaotalk',
+          'naver',
+          'google',
+          'youtube',
+          'social',
+          'external'
+        ] &&
+        data.sourceDetail is string &&
+        data.sourceDetail.size() >= 1 &&
+        data.sourceDetail.size() <= 120 &&
+        data.deviceType is string &&
+        data.deviceType in ['mobile', 'tablet', 'desktop'] &&
+        isValidId(data.portionId) &&
+        (!('displayMode' in data) || (data.displayMode is string && data.displayMode in ['browser', 'standalone'])) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppInstallEvent(data, eventId) {
+      return data.keys().hasAll([
+          'eventId',
+          'dateKey',
+          'deviceType',
+          'platformOs',
+          'sourceCategory',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId',
+          'dateKey',
+          'deviceType',
+          'platformOs',
+          'sourceCategory',
+          'createdAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.eventId == eventId &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.deviceType is string &&
+        data.deviceType in ['mobile', 'tablet', 'desktop'] &&
+        data.platformOs is string &&
+        data.platformOs in ['android', 'windows', 'macos', 'linux', 'ios', 'other'] &&
+        data.sourceCategory is string &&
+        data.sourceCategory in [
+          'direct',
+          'kakaotalk',
+          'naver',
+          'google',
+          'youtube',
+          'social',
+          'external'
+        ] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDonationRecord(data, recordId) {
+      return data.keys().hasAll([
+          'recordId',
+          'donatedDate',
+          'donorLabel',
+          'amount',
+          'category',
+          'method',
+          'memo',
+          'createdByUid',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'recordId',
+          'donatedDate',
+          'donorLabel',
+          'amount',
+          'category',
+          'method',
+          'memo',
+          'createdByUid',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.recordId) &&
+        data.recordId == recordId &&
+        data.donatedDate is string &&
+        data.donatedDate.size() == 10 &&
+        data.donatedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.donorLabel is string &&
+        data.donorLabel.size() >= 1 &&
+        data.donorLabel.size() <= 60 &&
+        data.amount is int &&
+        data.amount >= 100 &&
+        data.amount <= 100000000 &&
+        data.category is string &&
+        data.category in ['operation', 'mission', 'shared'] &&
+        data.method is string &&
+        data.method in ['kakaopay', 'transfer', 'cash'] &&
+        data.memo is string &&
+        data.memo.size() <= 300 &&
+        isValidId(data.createdByUid) &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWeeklySchedule(data, scheduleId) {
+      return data.keys().hasAll([
+          'scheduleId',
+          'mode',
+          'primaryPortionId',
+          'isDoublePortion',
+          'secondaryPortionId',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'scheduleId',
+          'mode',
+          'primaryPortionId',
+          'isDoublePortion',
+          'secondaryPortionId',
+          'isPublished',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.scheduleId) &&
+        data.scheduleId == scheduleId &&
+        data.mode is string &&
+        data.mode in ['auto', 'manual'] &&
+        data.primaryPortionId is string &&
+        data.primaryPortionId.size() <= 128 &&
+        (
+          (data.mode == 'auto' && data.primaryPortionId == '') ||
+          (data.mode == 'manual' && isValidId(data.primaryPortionId))
+        ) &&
+        data.isDoublePortion is bool &&
+        data.secondaryPortionId is string &&
+        data.secondaryPortionId.size() <= 128 &&
+        (
+          (!data.isDoublePortion && data.secondaryPortionId == '') ||
+          (data.isDoublePortion && isValidId(data.secondaryPortionId))
+        ) &&
+        data.isPublished is bool &&
+        data.isPublished == true &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // --- Connection Check Document ---
     match /test/{docId} {
       allow get: if docId == 'connection';
@@ -464,6 +647,116 @@ service cloud.firestore {
         incoming().updatedAt == request.time;
 
       allow delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+
+    // --- PII-Free Anonymous Visit & Referrer Logs (Visitor Create, Admin-Only Read) ---
+    match /visit_logs/{visitId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(visitId) &&
+        isAdmin();
+
+      allow list: if isVerifiedUser() &&
+        isAdmin();
+
+      allow create: if isValidId(visitId) &&
+        isValidVisitLog(incoming(), visitId) &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // --- PII-Free Anonymous PWA Install Confirmation Events (Visitor Create, Admin-Only Read) ---
+    match /app_install_events/{eventId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(eventId) &&
+        isAdmin();
+
+      allow list: if isVerifiedUser() &&
+        isAdmin();
+
+      allow create: if isValidId(eventId) &&
+        isValidAppInstallEvent(incoming(), eventId) &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // --- Admin-Only Donation Ledger Records ---
+    match /donation_records/{recordId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(recordId) &&
+        isAdmin();
+
+      allow list: if isVerifiedUser() &&
+        isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(recordId) &&
+        isValidDonationRecord(incoming(), recordId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(recordId) &&
+        isValidDonationRecord(incoming(), recordId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'donatedDate',
+          'donorLabel',
+          'amount',
+          'category',
+          'method',
+          'memo',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().recordId == existing().recordId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(recordId) &&
+        isAdmin();
+    }
+
+    // --- Publicly Readable Active Week & Double Portion Schedule (Admin-Only Writes) ---
+    match /weekly_schedule/{scheduleId} {
+      allow get: if isValidId(scheduleId) && scheduleId == 'current';
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(scheduleId) &&
+        scheduleId == 'current' &&
+        isValidWeeklySchedule(incoming(), scheduleId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(scheduleId) &&
+        scheduleId == 'current' &&
+        isValidWeeklySchedule(incoming(), scheduleId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'mode',
+          'primaryPortionId',
+          'isDoublePortion',
+          'secondaryPortionId',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().scheduleId == existing().scheduleId &&
+        incoming().isPublished == existing().isPublished &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(scheduleId) &&
+        scheduleId == 'current' &&
+        isAdmin();
     }
   }
 }

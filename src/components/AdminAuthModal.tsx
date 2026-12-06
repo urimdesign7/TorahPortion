@@ -10,6 +10,7 @@ import {
   UserPlus,
   Trash2,
   AlertCircle,
+  LayoutDashboard,
 } from 'lucide-react';
 import { AdminMemberRecord } from '../hooks/useAuthAdmin';
 import { ADMIN_LABEL_MAX_LENGTH, PORTION_ID_MAX_LENGTH } from '../utils/videoValidation';
@@ -27,6 +28,7 @@ interface AdminAuthModalProps {
   onLogout: () => Promise<void>;
   onGrantAdmin: (uid: string, label: string) => Promise<void>;
   onRevokeAdmin: (uid: string) => Promise<void>;
+  onOpenAdminPage?: () => void;
 }
 
 export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
@@ -42,6 +44,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
   onLogout,
   onGrantAdmin,
   onRevokeAdmin,
+  onOpenAdminPage,
 }) => {
   const [copiedUid, setCopiedUid] = useState(false);
   const [newUid, setNewUid] = useState('');
@@ -178,9 +181,24 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
               </div>
 
               {isAdmin ? (
-                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                  이제 각 토라포션 본문의 <strong className="text-stone-900">주간 읽기 본문 범위</strong>, <strong className="text-stone-900">주간 암송 말씀</strong>, <strong className="text-stone-900">해설 강의 및 원문 링크</strong>, <strong className="text-stone-900">성경 본문 읽기</strong> 및 상단 <strong className="text-stone-900">자동 송금 후원</strong> 설정을 수정할 수 있습니다.
-                </p>
+                <div className="space-y-3">
+                  <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                    이제 각 토라포션 본문의 <strong className="text-stone-900">주간 읽기 본문 범위</strong>, <strong className="text-stone-900">주간 암송 말씀</strong>, <strong className="text-stone-900">해설 강의 및 원문 링크</strong>, <strong className="text-stone-900">성경 본문 읽기</strong> 및 상단 <strong className="text-stone-900">자동 송금 후원</strong> 설정을 수정할 수 있습니다.
+                  </p>
+                  {onOpenAdminPage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAdminPage();
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-md bg-[#1E3A8A] text-white hover:bg-[#172E6E] transition-colors cursor-pointer min-h-[44px]"
+                    >
+                      <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
+                      <span>관리자 페이지 (포션 수정 · 후원 · 접속통계)</span>
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-2 p-3.5 rounded-md border border-amber-200 bg-amber-50/70">
                   <p className="text-xs text-amber-900 leading-relaxed">

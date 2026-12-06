@@ -46,8 +46,12 @@ const YouTubeLogoIcon: React.FC<{ muted?: boolean; className?: string }> = ({
 interface PortionReaderProps {
   portion: TorahPortion;
   isCurrentWeek: boolean;
+  doublePortionRole?: 'primary' | 'secondary';
+  isDoublePortionMember?: boolean;
+  onViewCombinedDoublePortion?: () => void;
   isCompleted: boolean;
   totalCount: number;
+  displayNumber?: number;
   fontScale: FontScale;
   showVideoPlayer: boolean;
   isAdmin: boolean;
@@ -88,8 +92,12 @@ interface PortionReaderProps {
 export const PortionReader: React.FC<PortionReaderProps> = ({
   portion,
   isCurrentWeek,
+  doublePortionRole,
+  isDoublePortionMember = false,
+  onViewCombinedDoublePortion,
   isCompleted,
   totalCount,
+  displayNumber,
   fontScale,
   showVideoPlayer,
   isAdmin,
@@ -109,6 +117,7 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
   onSaveMemoryVerseVideo,
   onResetMemoryVerseVideo,
 }) => {
+  const isSecondaryDoublePortion = doublePortionRole === 'secondary';
   // -1 means "Show all chapters"
   const [selectedChapterIdx, setSelectedChapterIdx] = useState<number>(0);
   const [isEditingVideo, setIsEditingVideo] = useState<boolean>(false);
@@ -484,7 +493,12 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       : [];
 
   return (
-    <article className="bg-white border border-stone-200 rounded-lg p-6 sm:p-10">
+    <article
+      id={isSecondaryDoublePortion ? 'double-portion-secondary' : 'portion-primary-top'}
+      className={`bg-white border rounded-lg p-6 sm:p-10 scroll-mt-24 ${
+        isSecondaryDoublePortion ? 'border-[#78350F]/35' : 'border-stone-200'
+      }`}
+    >
       {/* Editorial Title & Metadata Header */}
       <header className="pb-6 border-b border-stone-200">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -493,12 +507,36 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
             <span className="font-semibold text-[#1E3A8A]">{portion.book}</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
-              제{portion.index + 1}주 ({String(portion.index + 1).padStart(2, '0')} / {totalCount})
+              {portion.book === '특별절기'
+                ? `${portion.weekLabel} (${String(displayNumber ?? 1).padStart(2, '0')} / ${totalCount})`
+                : `제${displayNumber ?? portion.index + 1}주 (${String(displayNumber ?? portion.index + 1).padStart(2, '0')} / ${totalCount})`}
             </span>
             {isCurrentWeek && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="font-semibold text-[#78350F]">이번 주 본문</span>
+              </>
+            )}
+            {doublePortionRole && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-[#78350F]">
+                  {doublePortionRole === 'primary'
+                    ? '더블포션 1 / 2'
+                    : '더블포션 2 / 2'}
+                </span>
+              </>
+            )}
+            {!doublePortionRole && isDoublePortionMember && onViewCombinedDoublePortion && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={onViewCombinedDoublePortion}
+                  className="font-semibold text-[#78350F] hover:underline underline-offset-4 cursor-pointer"
+                >
+                  이번 주 더블포션 2개 함께 보기 →
+                </button>
               </>
             )}
           </div>
@@ -544,7 +582,11 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       </header>
 
       {/* 3-Part Reading Schedule (Parashah / Haftarah / Brit Chadashah) */}
-      <section id="readings" aria-label="주간 성경 읽기 범위" className="py-6 border-b border-stone-200 scroll-mt-24">
+      <section
+        id={isSecondaryDoublePortion ? undefined : 'readings'}
+        aria-label="주간 성경 읽기 범위"
+        className="py-6 border-b border-stone-200 scroll-mt-24"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-400">
             주간 읽기 본문 범위
@@ -737,7 +779,7 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
         memoryVerseYoutubeId ||
         isAdmin) && (
         <section
-          id="memory-verse"
+          id={isSecondaryDoublePortion ? undefined : 'memory-verse'}
           aria-label="주간 암송 구절"
           className="my-8 py-7 border-y border-stone-200 bg-[#FBF9F5]/60 px-4 sm:px-6 scroll-mt-24"
         >
@@ -1005,7 +1047,11 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       )}
 
       {/* Teaching Video & Original Notion Source */}
-      <section id="teaching" aria-label="강의 영상 및 노션 원문" className="pb-6 border-b border-stone-200 scroll-mt-24">
+      <section
+        id={isSecondaryDoublePortion ? undefined : 'teaching'}
+        aria-label="강의 영상 및 노션 원문"
+        className="pb-6 border-b border-stone-200 scroll-mt-24"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-400">
@@ -1209,7 +1255,11 @@ export const PortionReader: React.FC<PortionReaderProps> = ({
       </section>
 
       {/* Scripture Chapters Reader */}
-      <section id="scripture" aria-label="성경 본문" className="pt-8 scroll-mt-24">
+      <section
+        id={isSecondaryDoublePortion ? undefined : 'scripture'}
+        aria-label="성경 본문"
+        className="pt-8 scroll-mt-24"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">

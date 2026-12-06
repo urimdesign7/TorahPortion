@@ -4,6 +4,7 @@ import { TorahPortion } from '../types/torah';
 
 interface WeekNavigatorProps {
   currentPortion: TorahPortion;
+  doublePortion?: TorahPortion | null;
   prevPortion: TorahPortion | null;
   nextPortion: TorahPortion | null;
   isCurrentWeek: boolean;
@@ -14,6 +15,7 @@ interface WeekNavigatorProps {
 
 export const WeekNavigator: React.FC<WeekNavigatorProps> = ({
   currentPortion,
+  doublePortion = null,
   prevPortion,
   nextPortion,
   isCurrentWeek,
@@ -73,7 +75,7 @@ export const WeekNavigator: React.FC<WeekNavigatorProps> = ({
         <button
           type="button"
           onClick={onThisWeek}
-          className={`flex flex-col items-center justify-center px-8 py-2.5 sm:min-w-[210px] md:min-w-[260px] rounded-md border transition-colors cursor-pointer min-h-[48px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
+          className={`flex flex-col items-center justify-center px-6 sm:px-8 py-2.5 sm:min-w-[210px] md:min-w-[260px] rounded-md border transition-colors cursor-pointer min-h-[48px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
             isCurrentWeek
               ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
               : 'bg-white border-[#1E3A8A]/40 text-[#1E3A8A] hover:bg-[#1E3A8A]/5'
@@ -81,14 +83,22 @@ export const WeekNavigator: React.FC<WeekNavigatorProps> = ({
         >
           <div className="flex items-center gap-1.5 text-sm font-bold tracking-tight">
             {!isCurrentWeek && <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-            <span>{isCurrentWeek ? '이번 주 포션' : '이번 주로 이동'}</span>
+            <span>
+              {isCurrentWeek
+                ? doublePortion
+                  ? '이번 주 더블포션'
+                  : '이번 주 포션'
+                : '이번 주로 이동'}
+            </span>
           </div>
           <div
-            className={`text-[11px] mt-0.5 ${
+            className={`text-[11px] mt-0.5 max-w-[260px] truncate ${
               isCurrentWeek ? 'text-blue-100' : 'text-stone-500'
             }`}
           >
-            {currentPortion.koreanName}
+            {isCurrentWeek && doublePortion
+              ? `${currentPortion.koreanName} + ${doublePortion.koreanName}`
+              : currentPortion.koreanName}
           </div>
         </button>
 

@@ -9,6 +9,7 @@ interface HeaderProps {
   onOpenThisWeekVideo: () => void;
   onOpenMobileIndex: () => void;
   onOpenAdminModal: () => void;
+  onOpenAdminPage: () => void;
   onOpenDonationModal: () => void;
 }
 
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenThisWeekVideo,
   onOpenMobileIndex,
   onOpenAdminModal,
+  onOpenAdminPage,
   onOpenDonationModal,
 }) => {
   return (
@@ -79,8 +81,8 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
           <button
             type="button"
-            onClick={onOpenAdminModal}
-            aria-label={isAdmin ? '관리자 모드 설정' : '관리자 로그인'}
+            onClick={isAdmin ? onOpenAdminPage : onOpenAdminModal}
+            aria-label={isAdmin ? '관리자 페이지 열기' : '관리자 로그인'}
             className={`px-2.5 sm:px-3 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 min-h-[40px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] ${
               isAdmin
                 ? 'border-[#1E3A8A]/40 bg-[#1E3A8A]/8 text-[#1E3A8A] hover:bg-[#1E3A8A]/12'

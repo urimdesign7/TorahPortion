@@ -48,7 +48,7 @@ const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 /**
  * Finds the index in `portions` that corresponds to "This Week" (이번 주).
  * Anchored to the Sunday–Saturday week of 2026-11-15 ~ 2026-11-21 as "봐예쩨" (Vayetzei),
- * advancing week-by-week across the 51-week cycle.
+ * advancing week-by-week across the 52-week regular Torah portion cycle (excluding special feasts).
  */
 export function findThisWeekIndex(
   portions: TorahPortion[],
@@ -56,14 +56,20 @@ export function findThisWeekIndex(
 ): number {
   if (!portions.length) return 0;
 
-  const vayetzeiIdx = portions.findIndex((p) => p.koreanName === '봐예쩨');
-  const anchorIndex = vayetzeiIdx !== -1 ? vayetzeiIdx : 6;
+  const regularPortions = portions.filter((p) => p.book !== '특별절기');
+  const pool = regularPortions.length > 0 ? regularPortions : portions;
+
+  const vayetzeiPos = pool.findIndex((p) => p.koreanName === '봐예쩨');
+  const anchorPos = vayetzeiPos !== -1 ? vayetzeiPos : Math.min(6, pool.length - 1);
   const anchorSunday = new Date(2026, 10, 15).getTime(); // 2026-11-15 (Sunday)
   const currentSunday = getWeekStartSunday(date);
 
   const weeksDiff = Math.round((currentSunday - anchorSunday) / MS_PER_WEEK);
-  const total = portions.length;
-  return ((anchorIndex + weeksDiff) % total + total) % total;
+  const total = pool.length;
+  const targetPos = ((anchorPos + weeksDiff) % total + total) % total;
+  const targetPortion = pool[targetPos];
+  const fullIndex = portions.findIndex((p) => p.id === targetPortion?.id);
+  return fullIndex !== -1 ? fullIndex : targetPos;
 }
 
 /**

@@ -252,3 +252,209 @@ export function detectRemittanceProvider(rawUrl: string): {
   return { name: '간편 송금' };
 }
 
+export const DONATION_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+export const DONATION_DONOR_MIN_LENGTH = 1;
+export const DONATION_DONOR_MAX_LENGTH = 60;
+export const DONATION_AMOUNT_MIN = 100;
+export const DONATION_AMOUNT_MAX = 100000000;
+export const DONATION_MEMO_MAX_LENGTH = 300;
+
+export type DonationCategory = 'operation' | 'mission' | 'shared';
+export type DonationMethod = 'kakaopay' | 'transfer' | 'cash';
+
+export const DONATION_CATEGORY_LABELS: Record<DonationCategory, string> = {
+  operation: '운영비',
+  mission: '선교지원비',
+  shared: '운영비·선교지원 공동',
+};
+
+export const DONATION_METHOD_LABELS: Record<DonationMethod, string> = {
+  kakaopay: '카카오페이',
+  transfer: '계좌이체',
+  cash: '현금/기타',
+};
+
+function isValidCalendarDate(dateStr: string): boolean {
+  if (!DONATION_DATE_REGEX.test(dateStr)) return false;
+  const [yearStr, monthStr, dayStr] = dateStr.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  return (
+    utc.getUTCFullYear() === year &&
+    utc.getUTCMonth() === month - 1 &&
+    utc.getUTCDate() === day
+  );
+}
+
+export function validateDonationRecordInput(input: {
+  donatedDate: string;
+  donorLabel: string;
+  amount: number | string;
+  category: string;
+  method: string;
+  memo: string;
+}): ValidationResult<{
+  donatedDate: string;
+  donorLabel: string;
+  amount: number;
+  category: DonationCategory;
+  method: DonationMethod;
+  memo: string;
+}> {
+  const donatedDate = input.donatedDate.trim();
+  if (!isValidCalendarDate(donatedDate)) {
+    return {
+      ok: false,
+      message: '올바른 입금일(YYYY-MM-DD)을 선택해 주세요.',
+    };
+  }
+
+  const donorLabel = input.donorLabel.trim();
+  if (
+    donorLabel.length < DONATION_DONOR_MIN_LENGTH ||
+    donorLabel.length > DONATION_DONOR_MAX_LENGTH
+  ) {
+    return {
+      ok: false,
+      message: `후원자 표기명은 ${DONATION_DONOR_MIN_LENGTH}~${DONATION_DONOR_MAX_LENGTH}자로 입력해 주세요.`,
+    };
+  }
+
+  const rawAmountStr =
+    typeof input.amount === 'number'
+      ? String(input.amount)
+      : input.amount.replaceAll(',', '').trim();
+  const parsedAmount = Number(rawAmountStr);
+  if (
+    !rawAmountStr ||
+    !Number.isInteger(parsedAmount) ||
+    parsedAmount < DONATION_AMOUNT_MIN ||
+    parsedAmount > DONATION_AMOUNT_MAX
+  ) {
+    return {
+      ok: false,
+      message: `후원 금액은 ${DONATION_AMOUNT_MIN.toLocaleString()}원 ~ ${DONATION_AMOUNT_MAX.toLocaleString()}원 사이의 정수로 입력해 주세요.`,
+    };
+  }
+
+  if (
+    input.category !== 'operation' &&
+    input.category !== 'mission' &&
+    input.category !== 'shared'
+  ) {
+    return {
+      ok: false,
+      message: '올바른 후원 구분을 선택해 주세요.',
+    };
+  }
+
+  if (
+    input.method !== 'kakaopay' &&
+    input.method !== 'transfer' &&
+    input.method !== 'cash'
+  ) {
+    return {
+      ok: false,
+      message: '올바른 송금 수단을 선택해 주세요.',
+    };
+  }
+
+  const memo = input.memo.trim();
+  if (memo.length > DONATION_MEMO_MAX_LENGTH) {
+    return {
+      ok: false,
+      message: `메모는 최대 ${DONATION_MEMO_MAX_LENGTH}자까지 입력할 수 있습니다.`,
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      donatedDate,
+      donorLabel,
+      amount: parsedAmount,
+      category: input.category,
+      method: input.method,
+      memo,
+    },
+  };
+}
+
+export type WeeklyScheduleMode = 'auto' | 'manual';
+
+export function validateWeeklyScheduleInput(input: {
+  mode: string;
+  primaryPortionId: string;
+  isDoublePortion: boolean;
+  secondaryPortionId: string;
+  resolvedPrimaryPortionId: string;
+}): ValidationResult<{
+  mode: WeeklyScheduleMode;
+  primaryPortionId: string;
+  isDoublePortion: boolean;
+  secondaryPortionId: string;
+}> {
+  if (input.mode !== 'auto' && input.mode !== 'manual') {
+    return {
+      ok: false,
+      message: '올바른 주차 지정 방식을 선택해 주세요.',
+    };
+  }
+
+  let primaryPortionId = '';
+  if (input.mode === 'manual') {
+    const trimmedPrimary = input.primaryPortionId.trim();
+    if (
+      !trimmedPrimary ||
+      trimmedPrimary.length > PORTION_ID_MAX_LENGTH ||
+      !PORTION_ID_REGEX.test(trimmedPrimary)
+    ) {
+      return {
+        ok: false,
+        message: '이번 주 본문으로 지정할 포션을 선택해 주세요.',
+      };
+    }
+    primaryPortionId = trimmedPrimary;
+  }
+
+  let secondaryPortionId = '';
+  if (input.isDoublePortion) {
+    const trimmedSecondary = input.secondaryPortionId.trim();
+    if (
+      !trimmedSecondary ||
+      trimmedSecondary.length > PORTION_ID_MAX_LENGTH ||
+      !PORTION_ID_REGEX.test(trimmedSecondary)
+    ) {
+      return {
+        ok: false,
+        message: '더블포션으로 함께 볼 2번째 포션(또는 특별절기)을 선택해 주세요.',
+      };
+    }
+
+    const effectivePrimaryId =
+      input.mode === 'manual' ? primaryPortionId : input.resolvedPrimaryPortionId.trim();
+
+    if (effectivePrimaryId && trimmedSecondary === effectivePrimaryId) {
+      return {
+        ok: false,
+        message: '이번 주 기본 포션과 동일한 포션은 더블포션으로 선택할 수 없습니다.',
+      };
+    }
+    secondaryPortionId = trimmedSecondary;
+  }
+
+  return {
+    ok: true,
+    data: {
+      mode: input.mode,
+      primaryPortionId,
+      isDoublePortion: Boolean(input.isDoublePortion),
+      secondaryPortionId,
+    },
+  };
+}
+
+
+
